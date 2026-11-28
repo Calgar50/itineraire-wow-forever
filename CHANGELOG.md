@@ -454,3 +454,13 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     une plage) / Shortest Path 1.50.0 (API 2.13, ajouts seulement) : tests sur la vraie base relancés, verts.
   - `Donnees/Politique.lua` régénéré d'après Questie 12.16.0 (2682 quêtes cachées, 2847 étiquettes) ;
     `outils/politique_questie.py` compatible lupa 2.x (`lupa.lua51`).
+- v3.3.2 (28/11/2026) : capture en jeu « Questie a été bloqué à cause d'une action qui n'est utilisable que par l'IU de
+  Blizzard » (ADDON_ACTION_FORBIDDEN), précédée d'un « Échec d'une action d'interface » affiché juste AVANT notre
+  « la quête suivie n'est plus dans ton journal » (donc pendant `ns.SetFocus(nil)`).
+  - `ns.SetFocus` n'appelle plus `TrackerUtils:FocusQuest/UnFocus` de Questie : ces fonctions changent le suivi
+    prioritaire de Blizzard (`C_SuperTrack.SetSuperTrackedQuestID`), que Forever surveille (Questie a même ajouté
+    TaintWatch en 12.14 pour ça). Synchronisation dans un seul sens : Itinéraire suit toujours le bouton « focus » de
+    Questie ; un focus de Questie resté sur une quête absente du journal est ignoré.
+  - Actions bloquées ou interdites par le jeu (tous addons) : les 8 dernières gardées dans `ItineraireCharDB.blocks`
+    (heure, addon, fonction, combat, quête suivie) et ligne « Actions bloquées par le jeu » dans `/iti rapport`.
+  - `focus_test.lua` : Itinéraire ne doit jamais appeler le focus de Questie ; focus périmé ignoré ; action notée.

@@ -2,8 +2,10 @@ dofile(TESTS .. "/scenario_setup.lua")
 PLAYER.map, PLAYER.x, PLAYER.y = 1413, 0.544, 0.383
 Questie.db = { char = {} }
 local TU = {}
-function TU:FocusQuest(id) Questie.db.char.TrackerFocus = id return true end
-function TU:UnFocus() Questie.db.char.TrackerFocus = nil end
+-- 3.3.2 : Itinéraire ne doit JAMAIS appeler le focus de Questie (il passe par C_SuperTrack : Forever bloque Questie)
+local pushed = 0
+function TU:FocusQuest(id) pushed = pushed + 1 Questie.db.char.TrackerFocus = id return true end
+function TU:UnFocus() pushed = pushed + 1 Questie.db.char.TrackerFocus = nil end
 local orig = QuestieLoader.ImportModule
 QuestieLoader.ImportModule = function(self, name) if name == "TrackerUtils" then return TU end return orig(self, name) end
 local ns = LoadAddon(ADDON_DIR, { "Solver.lua", "Geo.lua", "Data.lua", "Planner.lua", "Guide.lua", "UI.lua", "Options.lua", "Group.lua", "Core.lua" })
@@ -65,4 +67,19 @@ print("après rendu ->", tostring(ns.session.focus)); head("retour normal", 2)
 -- quête inconnue de Questie (97003)
 ns.SetFocus(97003, "ui"); Advance(3)
 print((ns.StatusText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+assert(pushed == 0, "Itinéraire a appelé le focus de Questie " .. pushed .. " fois")
+-- un focus de Questie resté sur une quête qui n'est plus au journal ne compte pas
+ns.SetFocus(nil, "ui"); Advance(2)
+C_QuestLog.GetLogIndexForQuestID = function(id) for i, e in ipairs(LOG) do if e.info.questID == id then return i end end end
+Questie.db.char.TrackerFocus = 97249; Advance(3)
+assert(ns.session.focus == nil, "focus pris sur une quête absente du journal : " .. tostring(ns.session.focus))
+Questie.db.char.TrackerFocus = 845; Advance(3)
+assert(ns.session.focus == 845, "focus via Questie perdu : " .. tostring(ns.session.focus))
+C_QuestLog.GetLogIndexForQuestID = nil
+-- action bloquée par le jeu : notée pour /iti rapport
+Fire("ADDON_ACTION_FORBIDDEN", "Questie", "UNKNOWN()")
+local blocks = ns.BlocksText()
+assert(blocks:find("^[%d%- :]+ interdite par Questie : UNKNOWN%(%)$"), "action bloquée mal notée : " .. blocks)
+assert(ns.ReportText():find("Actions bloquées par le jeu"), "ligne du rapport")
+print("bloquées :", blocks)
 print("OK")

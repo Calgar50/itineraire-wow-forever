@@ -73,6 +73,9 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 5
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.3.2"] = {
+		"QUESTIE BLOQUÉ (« Questie a été bloqué à cause d'une action… ») : Itinéraire ne touche plus au focus de Questie. Il suit toujours le bouton « focus » du suivi de Questie, mais ne le change plus lui-même : ce changement passe par le suivi de quêtes de Blizzard, et Forever peut alors bloquer Questie. Si le message revient : clique « Ignorer » (pas « Désactiver »), puis /reload ; /iti rapport dit maintenant quel addon a été bloqué.",
+	},
 	["3.3.1"] = {
 		"Moteur interne : listes de quêtes jamais proposées et d'étiquettes (élite, donjon, JcJ) mises à jour d'après Questie 12.16 ; compatible avec QuestieDB 1.1.7 et Shortest Path 1.50.",
 	},
@@ -888,11 +891,12 @@ function ns.SetPaused(paused, why)
 end
 
 -- Quête suivie : elle passe avant tout le reste (objectifs puis rendu), quels que soient les filtres.
+-- Synchronisation dans UN SEUL sens (3.3.2) : Itinéraire suit le bouton « focus » de Questie, mais n'appelle plus
+-- jamais le focus de Questie (TrackerUtils:FocusQuest/UnFocus). Ces fonctions changent le « suivi prioritaire » de
+-- Blizzard (C_SuperTrack) ; appelées par un addon, elles contaminent le code de Blizzard (Questie le surveille avec son
+-- TaintWatch) et Forever finit par bloquer Questie (« Questie a été bloqué à cause d'une action… », capture du 28/11 :
+-- le message « Échec d'une action d'interface » tombait juste avant notre « n'est plus dans ton journal »).
 local lastQuestieFocus
-local function QuestieTracker()
-	local ok, utils = pcall(QuestieLoader.ImportModule, QuestieLoader, "TrackerUtils")
-	return ok and utils or nil
-end
 
 function ns.SetFocus(questId, source)
 	if questId == ns.session.focus then
@@ -902,29 +906,66 @@ function ns.SetFocus(questId, source)
 	ns.session.focusSource = questId and source or nil
 	ns.session.focusTitle = nil
 	ns.session.pinned = nil
-	-- Synchronise le « focus » de Questie (il estompe alors les autres quêtes sur la carte).
-	if source ~= "questie" then
-		local utils = QuestieTracker()
-		local current = Questie and Questie.db and Questie.db.char and Questie.db.char.TrackerFocus
-		if utils then
-			if questId and utils.FocusQuest then
-				pcall(utils.FocusQuest, utils, questId)
-			elseif not questId and current and utils.UnFocus then
-				pcall(utils.UnFocus, utils)
-			end
-		end
-		lastQuestieFocus = Questie and Questie.db and Questie.db.char and Questie.db.char.TrackerFocus
-	end
 	ns.SetPaused(false)
 	ns.RequestPlan("focus", 0)
 end
 
--- Le bouton « focus » à côté d'une quête dans le suivi de Questie pilote aussi Itinéraire.
+-- Actions bloquées ou interdites par le jeu, QUEL QUE SOIT l'addon (le message du jeu ne dit pas laquelle) : les 8
+-- dernières sont gardées pour /iti rapport, avec la quête suivie à ce moment-là.
+local blockWatch = CreateFrame("Frame")
+blockWatch:RegisterEvent("ADDON_ACTION_BLOCKED")
+blockWatch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+blockWatch:SetScript("OnEvent", function(_, event, addon, func)
+	if (event ~= "ADDON_ACTION_BLOCKED" and event ~= "ADDON_ACTION_FORBIDDEN") or type(ns.char) ~= "table" then
+		return
+	end
+	if type(ns.char.blocks) ~= "table" then
+		ns.char.blocks = {}
+	end
+	local list = ns.char.blocks
+	list[#list + 1] = {
+		at = date("%Y-%m-%d %H:%M:%S"),
+		kind = event == "ADDON_ACTION_FORBIDDEN" and "interdite" or "bloquée",
+		addon = tostring(addon or "?"):sub(1, 60),
+		func = tostring(func or "?"):sub(1, 120),
+		combat = InCombatLockdown() and true or nil,
+		focus = ns.session and ns.session.focus or nil,
+	}
+	while #list > 8 do
+		table.remove(list, 1)
+	end
+end)
+
+function ns.BlocksText()
+	local list = type(ns.char) == "table" and ns.char.blocks
+	if type(list) ~= "table" or #list == 0 then
+		return "aucune"
+	end
+	local out = {}
+	for k = #list, math.max(1, #list - 2), -1 do
+		local b = list[k]
+		out[#out + 1] = string.format("%s %s par %s : %s%s", tostring(b.at), tostring(b.kind), tostring(b.addon),
+			tostring(b.func), b.combat and " (combat)" or "")
+	end
+	return table.concat(out, " · ")
+end
+
+local function QuestInLog(id)
+	local Q = C_QuestLog
+	if not (Q and Q.GetLogIndexForQuestID) then
+		return true
+	end
+	local ok, index = pcall(Q.GetLogIndexForQuestID, id)
+	return not ok or index ~= nil
+end
+
+-- Le bouton « focus » à côté d'une quête dans le suivi de Questie pilote aussi Itinéraire (lecture seule). Un focus
+-- de Questie resté sur une quête qui n'est plus au journal ne compte pas.
 function ns.WatchQuestieFocus()
 	C_Timer.NewTicker(1, function()
 		local db = Questie and Questie.db and Questie.db.char
 		local focus = db and db.TrackerFocus
-		if type(focus) ~= "number" then
+		if type(focus) ~= "number" or not QuestInLog(focus) then
 			focus = nil
 		end
 		if focus ~= lastQuestieFocus then
@@ -1674,6 +1715,7 @@ function ns.ReportText()
 		.. " · pause " .. (ns.session.paused and tostring(ns.session.pauseWhy or "oui") or "non")
 		.. " · quête suivie " .. tostring(ns.session.focus or "aucune")
 		.. " · étape forcée " .. tostring(ns.session.pinned or "aucune"))
+	Add("Actions bloquées par le jeu (dernières) : " .. ns.BlocksText())
 	local soiree = ns.SoireeActive()
 	local so = plan and plan.soiree
 	Add("Soirée : " .. (soiree and (string.format("jusqu'à %s", date("%H:%M", soiree.fin))
