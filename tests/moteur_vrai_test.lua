@@ -47,7 +47,7 @@ LOG[1] = { info = { questID = 843, title = "La réclamation de Gann", level = 23
 	complete = false }
 PLAYER.map, PLAYER.x, PLAYER.y = 1413, 0.46, 0.60
 
-local ns = LoadAddon(ADDON_DIR, { "Donnees/Politique.lua", "Solver.lua", "Geo.lua", "Moteur.lua", "Data.lua",
+local ns = LoadAddon(ADDON_DIR, { "Donnees/Politique.lua", "Donnees/Recettes.lua", "Solver.lua", "Geo.lua", "Moteur.lua", "Data.lua",
 	"Planner.lua", "Guide.lua", "UI.lua", "Options.lua", "Group.lua", "Gear.lua", "GearUI.lua", "Pilote.lua",
 	"Autonomie.lua", "Montee.lua", "MonteeUI.lua", "Controle.lua", "Tri.lua", "Sacs.lua", "Core.lua" })
 local t0 = os.clock()
@@ -80,6 +80,14 @@ print(n .. " quêtes disponibles, dont aux Tarides :")
 for _, line in ipairs(barrens) do print("  " .. line) end
 assert(n >= 10 and n <= 600, "nombre de quêtes disponibles invraisemblable : " .. n)
 assert(not avail[843], "quête du journal proposée")
+-- 3.3.3 : effort de guerre d'Ahn'Qiraj caché (comme Questie par défaut) ; répétables = raison « répétable »
+for _, id in ipairs({ 8580, 8582, 8588, 8590 }) do
+	assert(hidden[id] and not avail[id], "effort de guerre d'AQ proposé : " .. id)
+end
+assert(ns.Moteur.Reason(94332) == "répétable", "commission d'artisan : " .. tostring(ns.Moteur.Reason(94332)))
+-- objet de quête sans position (515) : potion d'alchimie
+assert(ns.Data.CraftedBy(3388) == "Alchimie", "potion de sang de troll forte : " .. tostring(ns.Data.CraftedBy(3388)))
+assert(ns.Data.CraftedBy(3509) == nil, "écaille de Daguéchine : pas fabriquée")
 
 -- 2. La quête 843 telle que la base la décrit
 local q = ns.Data.Quest(843)

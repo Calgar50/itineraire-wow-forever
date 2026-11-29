@@ -845,6 +845,38 @@ function Moteur.ComputeAvailable(yield)
 	return out
 end
 
+-- Pourquoi une quête n'est PAS dans notre liste (pour /iti controle) ; nil si elle devrait y être.
+-- « répétable », « JcJ », « raid » : écartées exprès (Questie, lui, les montre par défaut).
+function Moteur.Reason(id)
+	if not Moteur.Lib() or type(id) ~= "number" then
+		return "?"
+	end
+	local done = Completed()
+	local active = ActiveQuests()
+	if done[id] then
+		return "déjà faite"
+	elseif Hidden()[id] then
+		return "jamais proposée"
+	elseif active[id] then
+		return "au journal"
+	elseif DB.IsRepeatable(id) then
+		return "répétable"
+	elseif DB.IsPvPQuest(id) then
+		return "JcJ"
+	elseif DB.IsRaidQuest(id) then
+		return "raid"
+	end
+	local level = UnitLevel and UnitLevel("player") or 1
+	if not LevelOK(id, GreenMin(level), level, level, active) then
+		return "niveau"
+	end
+	local ok, why = Doable(id, done, active)
+	if not ok then
+		return why or "pas faisable"
+	end
+	return nil
+end
+
 -------------------------------------------------------------------------------
 -- Habitants des villes : réparateurs, aubergistes, maîtres de vol (drapeaux des PNJ), maîtres de classe
 -------------------------------------------------------------------------------

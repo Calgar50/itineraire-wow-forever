@@ -464,3 +464,16 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - Actions bloquées ou interdites par le jeu (tous addons) : les 8 dernières gardées dans `ItineraireCharDB.blocks`
     (heure, addon, fonction, combat, quête suivie) et ligne « Actions bloquées par le jeu » dans `/iti rapport`.
   - `focus_test.lua` : Itinéraire ne doit jamais appeler le focus de Questie ; focus périmé ignoré ; action notée.
+- v3.3.3 (29/11/2026) : premier `/iti controle` en jeu du moteur interne (99 disponibles ; 80 en commun avec Questie,
+  19 en plus, 161 en moins). Rejoué hors jeu sur la vraie base avec les quêtes faites du perso : les « en moins » sont
+  TOUTES écartées exprès (169 répétables, dont les « Commissions d'artisan » de Forever, et 5 JcJ ; Questie les montre
+  par défaut) ; les « en plus » sont l'effort de guerre d'Ahn'Qiraj (niveau 60, requis 1), que Questie cache par défaut
+  (`showAQWarEffortQuests = false`).
+  - `Donnees/Politique.lua` : + `QuestieQuestBlacklist.AQWarEffortQuests` (111 quêtes) dans `CACHEES` (2793 en tout).
+  - `Moteur.Reason(id)` : pourquoi une quête n'est pas proposée ; `/iti controle` met à part « répétable / JcJ / raid »,
+    donne la raison des autres écarts, et passe OK quand les vrais écarts restent sous 10 %.
+  - `Data.CraftedBy(objet)` (recettes de Guildon Crafts) : un objet de quête sans butin, vendeur ni objet à ramasser
+    (515, « Potion de sang de troll forte », alchimie) est signalé « objet de <métier> : hôtel des ventes » dans le
+    statut de la quête, `/iti rapport` et `/iti controle` (OK si toutes les positions inconnues sont de ce type).
+  - Erreurs enregistrées : la version d'Itinéraire est notée ; plus de 7 jours sans nouvelle erreur = OK (« anciennes »).
+  - Tests : `moteur_test.lua` (raisons), `moteur_vrai_test.lua` (AQ caché, commission répétable, objet d'alchimie).

@@ -970,6 +970,29 @@ local function Ext()
 end
 Data.Ext = Ext
 
+-- Objet fabriqué par un métier (recettes de Guildon Crafts) : nom du métier, ou nil. Sert quand un objet de quête
+-- n'a ni butin, ni vendeur, ni objet à ramasser : il s'achète à l'hôtel des ventes ou se fait fabriquer.
+local crafted
+function Data.CraftedBy(itemID)
+	if type(itemID) ~= "number" then
+		return nil
+	end
+	if not crafted then
+		crafted = {}
+		for _, r in pairs(Ext().RECETTES or {}) do
+			if type(r) == "table" and type(r[1]) == "number" and type(r[5]) == "number" and not crafted[r[5]] then
+				crafted[r[5]] = r[1]
+			end
+		end
+	end
+	local skill = crafted[itemID]
+	if not skill then
+		return nil
+	end
+	local names = ns.Gear and ns.Gear.PROF_NAMES
+	return type(names) == "table" and names[skill] or ("métier " .. skill)
+end
+
 -- Camp du joueur : « A » ou « H » (un PNJ « N » sert tout le monde).
 function Data.Side()
 	local faction = UnitFactionGroup and UnitFactionGroup("player")

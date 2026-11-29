@@ -80,7 +80,10 @@ Check("Moteur interne", function()
 		return OK, M.State()
 	end
 	local mine = M.Avail.__availableQuests
-	local both, onlyMine, onlyQuestie, examples = 0, 0, 0, {}
+	-- Écartées EXPRÈS par Itinéraire (Questie les montre par défaut) : ce ne sont pas des écarts.
+	local ON_PURPOSE = { ["répétable"] = true, ["JcJ"] = true, ["raid"] = true }
+	local both, onlyMine, purpose, others, examples = 0, 0, {}, 0, {}
+	local nPurpose = 0
 	for id in pairs(mine) do
 		if avail[id] then
 			both = both + 1
@@ -93,16 +96,34 @@ Check("Moteur interne", function()
 	end
 	for id in pairs(avail) do
 		if not mine[id] then
-			onlyQuestie = onlyQuestie + 1
-			if #examples < 8 then
-				examples[#examples + 1] = "-" .. id
+			local okR, why = pcall(M.Reason, id)
+			why = okR and why or "?"
+			if ON_PURPOSE[why] then
+				purpose[why] = (purpose[why] or 0) + 1
+				nPurpose = nPurpose + 1
+			else
+				others = others + 1
+				if #examples < 8 then
+					examples[#examples + 1] = "-" .. id .. (why and ("(" .. why .. ")") or "")
+				end
 			end
 		end
 	end
-	local total = both + onlyQuestie
-	local share = total > 0 and both / total or 1
-	return share >= 0.9 and OK or WATCH, string.format("%s · comparé à Questie : %d en commun, %d en plus, %d en moins%s",
-		M.State(), both, onlyMine, onlyQuestie, #examples > 0 and (" (" .. table.concat(examples, " ") .. ")") or "")
+	local gaps = onlyMine + others
+	local purposeText = ""
+	if nPurpose > 0 then
+		local parts = {}
+		for _, k in ipairs({ "répétable", "JcJ", "raid" }) do
+			if purpose[k] then
+				parts[#parts + 1] = purpose[k] .. " " .. k .. (purpose[k] > 1 and k ~= "JcJ" and "s" or "")
+			end
+		end
+		purposeText = string.format(" · %d %s exprès (%s)", nPurpose, nPurpose > 1 and "écartées" or "écartée",
+			table.concat(parts, ", "))
+	end
+	return gaps <= math.max(3, (both + others) * 0.1) and OK or WATCH,
+		string.format("%s · comparé à Questie : %d en commun, %d en plus, %d en moins%s%s", M.State(), both, onlyMine,
+			others, purposeText, #examples > 0 and (" (" .. table.concat(examples, " ") .. ")") or "")
 end)
 
 Check("Base de quêtes (frise, région suivante)", function()
@@ -149,11 +170,15 @@ Check("Trajet", function()
 	end
 	local unknown = plan.side and plan.side.unknown or {}
 	if #unknown > 0 then
-		local ids = {}
-		for k = 1, math.min(5, #unknown) do
-			ids[#ids + 1] = tostring(unknown[k].q and unknown[k].q.id) .. " (" .. tostring(unknown[k].what) .. ")"
+		local ids, allCrafted = {}, true
+		for k = 1, #unknown do
+			allCrafted = allCrafted and unknown[k].crafted ~= nil
+			if k <= 5 then
+				ids[#ids + 1] = tostring(unknown[k].q and unknown[k].q.id) .. " (" .. tostring(unknown[k].what) .. ")"
+			end
 		end
-		return WATCH, text .. " · positions inconnues : " .. table.concat(ids, ", ")
+		-- Un objet de métier n'a pas de position : ce n'est pas un manque de l'addon.
+		return allCrafted and OK or WATCH, text .. " · positions inconnues : " .. table.concat(ids, ", ")
 	end
 	return OK, text
 end)
@@ -315,7 +340,11 @@ Check("Erreurs enregistrées", function()
 		return OK, "aucune"
 	end
 	local last = list[#list]
-	return WATCH, string.format("%d (dernière %s : %s)", #list, tostring(last.time), tostring(last.text):sub(1, 160))
+	-- Plus de 7 jours sans nouvelle erreur : de l'histoire ancienne (corrigée depuis), pas une alerte.
+	local cutoff = date("%Y-%m-%d %H:%M:%S", time() - 7 * 86400)
+	local recent = tostring(last.time) >= cutoff
+	return recent and WATCH or OK, string.format("%d%s (dernière %s%s : %s)", #list, recent and "" or " anciennes",
+		tostring(last.time), last.version and (", version " .. tostring(last.version)) or "", tostring(last.text):sub(1, 160))
 end)
 
 -- Lance tous les contrôles : rend le texte du compte rendu, et les nombres ok / à surveiller / en panne.

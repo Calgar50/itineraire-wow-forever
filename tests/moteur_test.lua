@@ -148,6 +148,25 @@ end
 for _, id in ipairs({ 100, 105, 107, 115, 116, 119 }) do Is(id, true) end
 for _, id in ipairs({ 101, 102, 103, 104, 106, 108, 109, 110, 111, 112, 113, 117, 118, 200, 300 }) do Is(id, false) end
 assert(ns.Moteur.availCount == 6, "nombre : " .. tostring(ns.Moteur.availCount))
+-- 3.3.3 : la raison d'une absence (pour /iti controle) ; répétables, JcJ, raids = écartées exprès
+local R = ns.Moteur.Reason
+for id, want in pairs({ [112] = "répétable", [111] = "jamais proposée", [200] = "déjà faite", [300] = "au journal",
+	[101] = "niveau", [103] = "race", [104] = "classe", [106] = "prérequis", [117] = "métier" }) do
+	assert(R(id) == want, "raison de " .. id .. " : " .. tostring(R(id)) .. " au lieu de " .. want)
+end
+for _, id in ipairs({ 100, 105, 107, 116, 119 }) do
+	assert(R(id) == nil, "quête " .. id .. " disponible, raison : " .. tostring(R(id)))
+end
+-- /iti controle face à un Questie qui montre aussi une répétable (112) et une quête trop haute (102)
+local QA = { [100] = true, [105] = true, [107] = true, [115] = true, [116] = true, [119] = true, [112] = true, [102] = true }
+QuestieLoader = { ImportModule = function(_, name) return name == "AvailableQuests" and { __availableQuests = QA } or {} end }
+local report = ns.Controle.Run()
+QuestieLoader = nil
+local line = report:match("[^\n]*Moteur interne[^\n]*")
+print(line)
+assert(line and line:find("6 en commun, 0 en plus, 1 en moins · 1 écartée exprès %(1 répétable%) %(%-102%(niveau%)%)"),
+	"comparaison du contrôle : " .. tostring(line))
+assert(line:find("^%[OK%]"), "un seul vrai écart : OK attendu")
 
 -- 3. Forme des quêtes (comme QuestieDB.GetQuest)
 local q = ns.Data.Quest(300)

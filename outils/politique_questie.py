@@ -4,6 +4,7 @@
            = QuestieQuestBlacklist:Load() filtrée comme BlacklistFilter.filterExpansion (WoW Forever = contenu « Era »),
            + toutes les quêtes d'événements saisonniers (Holidays/quests/*.lua : Questie ne les montre que pendant
            l'événement ; Itinéraire, pour monter, ne les propose jamais)
+           + l'effort de guerre d'Ahn'Qiraj (QuestieQuestBlacklist.AQWarEffortQuests, cachées par défaut dans Questie)
   TAGS     étiquettes corrigées (élite, donjon, raid, JcJ) quand l'API du jeu se trompe
            = _QuestieDB.questTagCorrections (questTagInfoCorrections.lua)
 
@@ -66,6 +67,10 @@ def main():
         lua.execute(data.decode("utf-8"))
     hidden = lua.eval("MODULES.QuestieQuestBlacklist:Load()")
     cachees = set(int(k) for k, v in hidden.items() if v not in (False, None))
+    # Effort de guerre d'Ahn'Qiraj : Questie les cache par défaut (showAQWarEffortQuests = false)
+    aq = lua.eval("MODULES.QuestieQuestBlacklist.AQWarEffortQuests")
+    aq_ids = set(int(k) for k, v in aq.items() if v not in (False, None))
+    cachees |= aq_ids
     events = 0
     for f in sorted((src / "Database/Corrections/Holidays/quests").glob("*.lua")):
         data = f.read_bytes()
@@ -102,8 +107,8 @@ def main():
     out.append("}")
     text = "\n".join(out) + "\n"
     OUT.write_bytes(text.encode("utf-8"))
-    print("Questie", version, ":", len(cachees), "quêtes cachées (dont", events, "d'événements),", len(tags),
-          "étiquettes ->", OUT)
+    print("Questie", version, ":", len(cachees), "quêtes cachées (dont", events, "d'événements et", len(aq_ids),
+          "de l'effort de guerre d'AQ),", len(tags), "étiquettes ->", OUT)
 
 
 if __name__ == "__main__":

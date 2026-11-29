@@ -73,6 +73,11 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 5
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.3.3"] = {
+		"Plus jamais les quêtes de l'effort de guerre d'Ahn'Qiraj (« La Horde a besoin de… », niveau 60) : Questie les cache aussi.",
+		"Objet de quête qui ne se trouve nulle part sur la carte (une potion, par exemple) : Itinéraire dit maintenant de quel métier il vient, pour l'acheter à l'hôtel des ventes ou le faire fabriquer.",
+		"/iti controle : la comparaison avec Questie met à part les quêtes écartées exprès (répétables, JcJ, raids) et dit pourquoi pour les autres ; les vieilles erreurs déjà corrigées ne sont plus « à surveiller ».",
+	},
 	["3.3.2"] = {
 		"QUESTIE BLOQUÉ (« Questie a été bloqué à cause d'une action… ») : Itinéraire ne touche plus au focus de Questie. Il suit toujours le bouton « focus » du suivi de Questie, mais ne le change plus lui-même : ce changement passe par le suivi de quêtes de Blizzard, et Forever peut alors bloquer Questie. Si le message revient : clique « Ignorer » (pas « Désactiver »), puis /reload ; /iti rapport dit maintenant quel addon a été bloqué.",
 	},
@@ -216,7 +221,8 @@ local function OnError(err)
 		ns.Print("|cffff5555erreur de calcul|r : " .. err:sub(1, 200))
 	end
 	if ns.char then
-		local entry = { time = date("%Y-%m-%d %H:%M:%S"), text = err:sub(1, 600) }
+		local entry = { time = date("%Y-%m-%d %H:%M:%S"), text = err:sub(1, 600),
+			version = ns.AddonVersion and ns.AddonVersion("Itineraire") or nil }
 		ns.char.lastError = entry
 		-- Les dernières erreurs (pour /iti rapport), la plus récente à la fin, sans doublon d'affilée.
 		local list = type(ns.char.errors) == "table" and ns.char.errors or {}

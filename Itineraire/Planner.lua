@@ -434,6 +434,10 @@ function Planner.Tasks(opts, plan, yield)
 							}
 							q.hint = hint.hint
 						else
+							local data = quest and quest.ObjectiveData and quest.ObjectiveData[i]
+							if type(data) == "table" and data.Type == "item" then
+								o.crafted = Data.CraftedBy(data.Id)
+							end
 							unknown[#unknown + 1] = o
 						end
 					end
@@ -465,8 +469,13 @@ function Planner.Tasks(opts, plan, yield)
 					dungeonTasks[#dungeonTasks + 1] = { kind = "dungeon", q = q, areaId = d.areaId, index = d.index, objective = d.objective }
 				end
 				if #unknown > 0 then
+					local craft = unknown[1].crafted
 					q.status = (#mine > 0 or #dungeonObjs > 0) and "en partie inconnue" or "position inconnue"
-					side.unknown[#side.unknown + 1] = { q = q, what = Compact(unknown[1].text) }
+					if craft then
+						q.status = q.status .. " (objet de " .. craft .. " : hôtel des ventes ou artisan)"
+					end
+					side.unknown[#side.unknown + 1] = { q = q, what = Compact(unknown[1].text)
+						.. (craft and (" · objet de " .. craft .. " : hôtel des ventes") or ""), crafted = craft }
 				else
 					local points = Data.FinisherPoints(quest)
 					local guess = #points == 0 and not q.external and Data.TurnInGuess(q.id)
