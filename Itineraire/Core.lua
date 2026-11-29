@@ -73,6 +73,9 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 5
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.3.4"] = {
+		"QUÊTES REPOUSSÉES À TORT : la difficulté d'un objectif est maintenant le niveau TYPIQUE de ses monstres, pas celui du plus fort. Avant, un seul PNJ rare ou introuvable (niveau 35 pour « Souvenirs de morts », une quête de niveau 25) envoyait toute la quête en fin de trajet, et Itinéraire te faisait quitter la zone où tu étais. Les objectifs gardés par des élites (Dun Garok, par exemple) restent « à plusieurs ».",
+	},
 	["3.3.3"] = {
 		"Plus jamais les quêtes de l'effort de guerre d'Ahn'Qiraj (« La Horde a besoin de… », niveau 60) : Questie les cache aussi.",
 		"Objet de quête qui ne se trouve nulle part sur la carte (une potion, par exemple) : Itinéraire dit maintenant de quel métier il vient, pour l'acheter à l'hôtel des ventes ou le faire fabriquer.",

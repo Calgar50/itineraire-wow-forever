@@ -477,3 +477,13 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     statut de la quête, `/iti rapport` et `/iti controle` (OK si toutes les positions inconnues sont de ce type).
   - Erreurs enregistrées : la version d'Itinéraire est notée ; plus de 7 jours sans nouvelle erreur = OK (« anciennes »).
   - Tests : `moteur_test.lua` (raisons), `moteur_vrai_test.lua` (AQ caché, commission répétable, objet d'alchimie).
+- v3.3.4 (29/11/2026) : « je suis chez les undead mais aucune quête ne se recalcule ». Rapport en jeu : joueur aux
+  Contreforts de Hautebrande, région Hautebrande, mais les 15 premières étapes toutes « away » (1re : prendre une quête
+  aux Mille pointes, 19 min de vol). Cause : le niveau d'un objectif était le MAXIMUM de toutes ses sources. « Souvenirs
+  de morts » (546, niveau 25 : crânes sur 30 PNJ de 20 à 30) comptait aussi Arados le Maudit (35) et Judge Thelgram (34),
+  sans apparition -> « monstres niveau 35 » -> fin de trajet ; idem 515 (Dame Zephris, élite rare 33).
+  - `Data.ObjectivePoints` : chaque cible note son niveau, son rang et son nombre d'apparitions (hors donjons) ;
+    `FinishLevels` garde la médiane pondérée, et « élites » seulement si la moitié au moins des apparitions en sont
+    (niveau médian des élites). Même règle pour la liste vivante de Questie et pour le moteur interne.
+  - Effet sur la vraie base : 546 niveau 24 (avant 35), 515 yeux niveau 30 (avant 32), 547 toujours élites 29.
+  - Test `moteur_vrai_test.lua` : ces trois cas.

@@ -166,29 +166,87 @@ local function AddSpawns(spawns, points, meta, limit)
 	end
 end
 
--- Rang Questie : 1 = élite, 2 = élite rare, 3 = boss.
-local function NoteElite(npc, meta)
-	local rank = npc and tonumber(npc.rank)
-	if rank and rank >= 1 and rank <= 3 then
-		meta.eliteLevel = math.max(meta.eliteLevel or 0, npc.maxLevel or npc.minLevel or 0)
+-- Difficulté d'un objectif (3.3.4) : le niveau TYPIQUE de ses cibles, pas celui de la plus forte. Chaque cible (à
+-- tuer, ou qui fait tomber l'objet) compte pour son nombre d'apparitions ; on garde le niveau médian, et « élites »
+-- seulement si la moitié au moins des apparitions sont des élites. Avant, un seul PNJ rare ou introuvable suffisait à
+-- repousser toute la quête (« Souvenirs de morts », niveau 25 : 30 sources de 20 à 30, plus deux PNJ de niveau 34-35
+-- sans apparition -> « monstres niveau 35 », en fin de trajet alors que le joueur la faisait).
+local function SpawnCount(spawns)
+	local n = 0
+	for areaId, list in pairs(spawns or {}) do
+		if type(list) == "table" and not IsDungeonArea(areaId) then
+			for _, s in ipairs(list) do
+				if type(s) == "table" and s[1] and s[1] ~= -1 then
+					n = n + 1
+				end
+			end
+		end
 	end
+	return n
 end
 
-local function NpcLevel(id, meta)
-	local npc = Call(M.DB.GetNPC, M.DB, id)
-	if npc and meta then
-		NoteElite(npc, meta)
+-- Rang Questie : 1 = élite, 2 = élite rare, 3 = boss.
+local function NoteSource(meta, npc, spawns)
+	local level = npc and tonumber(npc.maxLevel or npc.minLevel)
+	if not level or level <= 0 then
+		return
 	end
-	return npc and (npc.maxLevel or npc.minLevel)
+	local rank = tonumber(npc.rank)
+	meta.sources = meta.sources or {}
+	meta.sources[#meta.sources + 1] = { level = level, elite = rank and rank >= 1 and rank <= 3 or false,
+		n = SpawnCount(spawns or npc.spawns) }
 end
+
+local function FinishLevels(meta)
+	local list = meta.sources
+	meta.sources = nil
+	if type(list) ~= "table" or #list == 0 then
+		return
+	end
+	local total = 0
+	for _, s in ipairs(list) do
+		total = total + s.n
+	end
+	if total == 0 then -- aucune apparition connue : chaque cible compte pour une
+		for _, s in ipairs(list) do
+			s.n = 1
+		end
+		total = #list
+	end
+	table.sort(list, function(a, b)
+		return a.level < b.level
+	end)
+	local acc, elites = 0, 0
+	for _, s in ipairs(list) do
+		acc = acc + s.n
+		if not meta.level and acc * 2 >= total then
+			meta.level = s.level
+		end
+		if s.elite then
+			elites = elites + s.n
+		end
+	end
+	if elites > 0 and elites * 2 >= total then
+		local seen = 0
+		for _, s in ipairs(list) do
+			if s.elite then
+				seen = seen + s.n
+				if seen * 2 >= elites then
+					meta.eliteLevel = s.level
+					break
+				end
+			end
+		end
+	end
+end
+Data.FinishLevels = FinishLevels
 
 local function SpawnsOfNpc(id, points, meta)
 	local npc = Call(M.DB.GetNPC, M.DB, id)
 	if npc then
 		AddSpawns(npc.spawns, points, meta)
 		meta.names[#meta.names + 1] = npc.name
-		meta.level = math.max(meta.level or 0, npc.maxLevel or npc.minLevel or 0)
-		NoteElite(npc, meta) -- cibles d'objectif (à tuer, ou qui font tomber l'objet)
+		NoteSource(meta, npc) -- cibles d'objectif (à tuer, ou qui font tomber l'objet)
 	end
 end
 
@@ -249,10 +307,7 @@ function Data.ObjectivePoints(quest, index)
 				meta.names[#meta.names + 1] = entry.Name
 			end
 			if entry.Hostile and entry.Id and not entry.ItemId then
-				local lvl = NpcLevel(entry.Id, meta)
-				if lvl then
-					meta.level = math.max(meta.level or 0, lvl)
-				end
+				NoteSource(meta, Call(M.DB.GetNPC, M.DB, entry.Id), entry.Spawns)
 			end
 		end
 	elseif live and live.Coordinates then
@@ -260,6 +315,7 @@ function Data.ObjectivePoints(quest, index)
 	elseif quest and quest.ObjectiveData then
 		FromObjectiveData(quest.ObjectiveData[index], points, meta)
 	end
+	FinishLevels(meta)
 	return points, meta
 end
 

@@ -88,6 +88,18 @@ assert(ns.Moteur.Reason(94332) == "répétable", "commission d'artisan : " .. to
 -- objet de quête sans position (515) : potion d'alchimie
 assert(ns.Data.CraftedBy(3388) == "Alchimie", "potion de sang de troll forte : " .. tostring(ns.Data.CraftedBy(3388)))
 assert(ns.Data.CraftedBy(3509) == nil, "écaille de Daguéchine : pas fabriquée")
+-- 3.3.4 : difficulté = niveau typique des cibles (médiane pondérée par les apparitions), pas la plus forte
+local function Meta(id, i)
+	local _, meta = ns.Data.ObjectivePoints(ns.Data.Quest(id), i)
+	return meta
+end
+local m546 = Meta(546, 1) -- Souvenirs de morts : 30 sources de 20 à 30 + Arados (35) et Thelgram (34) sans apparition
+assert(m546.level and m546.level <= 27 and not m546.eliteLevel, "546 : niveau " .. tostring(m546.level) .. " élite " .. tostring(m546.eliteLevel))
+local m547 = Meta(547, 1) -- Épée d'Humbert : que des élites de Dun Garok (28-30)
+assert(m547.eliteLevel and m547.eliteLevel >= 28 and m547.eliteLevel <= 30, "547 : élite " .. tostring(m547.eliteLevel))
+local m515 = Meta(515, 3) -- yeux d'Aileron déchiré : 28 à 32, plus Scargil (élite rare 30)
+assert(m515.level and m515.level <= 30 and not m515.eliteLevel, "515 : niveau " .. tostring(m515.level) .. " élite " .. tostring(m515.eliteLevel))
+print("difficulté : 546 niv " .. m546.level .. " · 547 élites " .. m547.eliteLevel .. " · 515 niv " .. m515.level)
 
 -- 2. La quête 843 telle que la base la décrit
 local q = ns.Data.Quest(843)
