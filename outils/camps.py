@@ -10,9 +10,11 @@ Licences et mentions : LICENSE (GPL v3) et THIRD_PARTY.md.
 
 Usage : python -I outils/camps.py               (télécharge, vérifie, écrit)
         python -I outils/camps.py --empreinte   (affiche le SHA-256 du fichier épinglé, sans rien écrire)
+        python -I outils/camps.py --sortie=F    (écrit dans F au lieu de Donnees/Camps.lua)
 """
 import hashlib
 import io
+import json
 import pathlib
 import re
 import sys
@@ -22,9 +24,12 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "Itineraire" / "Donnees" / "Camps.lua"
 
-# Forever Routes sur CurseForge (projet 1789993) : fichier épinglé, et son empreinte.
-PROJECT, FILE_ID, VERSION = 1789993, 9921093, "0.4.4"
-SHA256 = "bab3e37edc2fd15c58cbf17a44ed324e62027f0b42b5225928a72dafef806e69"
+# Forever Routes sur CurseForge : fichier épinglé et son empreinte dans outils/epingles.json (tenu à jour par
+# outils/veille.py).
+_PIN = json.loads((pathlib.Path(__file__).resolve().parent / "epingles.json").read_text(encoding="utf-8"))["camps"]
+PROJECT, FILE_ID, VERSION, SHA256 = int(_PIN["projet"]), int(_PIN["fichier"]), str(_PIN["version"]), str(_PIN["sha256"])
+if not re.fullmatch(r"[0-9a-f]{64}", SHA256) or not re.fullmatch(r"[0-9][0-9.]*", VERSION):
+    sys.exit("epingles.json : empreinte ou version invalide pour les camps")
 URL = f"https://www.curseforge.com/api/v1/mods/{PROJECT}/files/{FILE_ID}/download"
 PARTS = ["ForeverRoutes/Guides/Grind.lua", "ForeverRoutes/Guides/Farm.lua"]
 HEAD = "local D = ForeverRoutes.data\n"
@@ -98,8 +103,11 @@ def main():
         f"ns.ext = ns.ext or {{}}\n"
         f"local D = {{}}\n"
         f"ns.ext.CAMPS = D\n"
+        f"ns.ext.SOURCES = ns.ext.SOURCES or {{}}\n"
+        f"ns.ext.SOURCES[\"Forever Routes\"] = \"{VERSION}\"\n"
     )
-    OUT.write_text(banner + "\n".join(chunks), encoding="utf-8", newline="\n")
+    out = next((pathlib.Path(a.split("=", 1)[1]) for a in sys.argv[1:] if a.startswith("--sortie=")), OUT)
+    out.write_text(banner + "\n".join(chunks), encoding="utf-8", newline="\n")
     print(f"Donnees/Camps.lua  <- Forever Routes {VERSION} ({len(raw)} octets, tables : {', '.join(tables)})")
 
 

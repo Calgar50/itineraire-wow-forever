@@ -136,4 +136,17 @@ assert(ns.plan and #ns.plan.order > 0, "pas de trajet")
 for k, s in ipairs(ns.plan.order) do
 	if k <= 12 then print(k, s.kind, s.title) end
 end
+-- 3.4.1 : chaque fichier de données note sa source ; /iti controle le dit (et compare la version de Questie)
+local report = ns.Controle.Run()
+local line = report:match("[^\n]*Données embarquées[^\n]*")
+print(line)
+assert(line and line:find("^%[OK%]") and line:find("listes de Questie %d+%.%d+") and line:find("guildon%-crafts@%x%x%x%x%x%x%x"),
+	"contrôle des données : " .. tostring(line))
+assert(ns.Controle.Newer("12.17", "12.16.0") and not ns.Controle.Newer("12.16.0", "12.16") and ns.Controle.Newer("12.16.1", "12.16"),
+	"comparaison de versions")
+local realAddonVersion = ns.AddonVersion
+ns.AddonVersion = function(name) return name == "Questie" and "99.0.0" or realAddonVersion(name) end
+line = ns.Controle.Run():match("[^\n]*Données embarquées[^\n]*")
+assert(line:find("^%[À SURVEILLER%]") and line:find("Questie 99%.0%.0 est installé"), "Questie plus récent : " .. tostring(line))
+ns.AddonVersion = realAddonVersion
 print("OK moteur vrai")

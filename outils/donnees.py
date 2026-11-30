@@ -11,10 +11,11 @@ Les tables gardent leur forme d'origine, rangées dans ns.ext (pas de collision 
 Licences et mentions : LICENSE (GPL v3) et THIRD_PARTY.md.
 
 Usage : python -I outils/donnees.py            (télécharge, vérifie, écrit)
-        python -I outils/donnees.py --empreintes (affiche les SHA-256 des versions épinglées, sans rien écrire :
-                                                   à recopier dans PINS après avoir changé un commit)
+        python -I outils/donnees.py --empreintes (affiche les SHA-256 des versions épinglées, sans rien écrire)
+Versions épinglées : outils/epingles.json (tenu à jour par outils/veille.py).
 """
 import hashlib
+import json
 import pathlib
 import re
 import sys
@@ -24,27 +25,30 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "Itineraire" / "Donnees"
 BASE = "https://raw.githubusercontent.com/WoW-Forever-Addons"
 
-# dépôt, commit, fichier, sortie, renommages, licence, sha256 attendu
-PINS = [
-    ("dropdon", "d4095fbdceabbe22ec6fb83e554c3767c5258637", "Data/Drops.lua", "Butins.lua",
-     {"DROPS": "BUTINS"}, "MIT (DonCoohd) ; données d'All The Things (MIT)",
-     "4f0e5c4e0aea5b44d508ea8a318fcf1c299a0de10134a99aa9b5f1543dc39aa9"),
-    ("dropdon", "d4095fbdceabbe22ec6fb83e554c3767c5258637", "Data/Names.lua", "Objets.lua",
-     {"ITEM_FALLBACK": "OBJETS"}, "MIT (DonCoohd) ; données d'All The Things (MIT)",
-     "188fcd07236d80d7cd48238e3f284aee9757c02eccb5dc305f02d11119374dd6"),
-    ("dondata", "2b94e5216022d21afd27f496dc0bb06b22f5682e", "Data/Dungeon_Entrances.lua", "Entrees.lua",
-     {"DUNGEON_ENTRANCES": "ENTREES"}, "MIT (DonCoohd)",
-     "7066db23711333566b3546a6c8d0c665e5be8692a2fbd46e188bfaacdf388619"),
-    ("guildon-crafts", "576abfcfd87a5a9162297258a44f7319e496a1a6", "Data/Recipes.lua", "Recettes.lua",
-     {"RECIPES": "RECETTES"}, "GPL v3 (CMaNGOS classic-db, ForeverDB.net) ; All The Things (MIT)",
-     "1c33e67ab56a27882717fd09d3955a86f8344a19d559b872a305abbd6a3c350e"),
-    ("finddon", "da188b2953a8047a1e7c53098e296d7726126d6c", "Data/NPCs.lua", "PNJ.lua",
-     {"NPC_COUNT": "PNJ_NB", "NPC_DATA": "PNJ"}, "GPL v3 (CMaNGOS classic-db, ForeverDB.net) ; All The Things (MIT)",
-     "72093c350016ce62569ae478ea7946c2c1ea833a748ba41cbd08ef5f514e0580"),
-    ("finddon", "da188b2953a8047a1e7c53098e296d7726126d6c", "Data/Goods.lua", "Marchandises.lua",
-     {"GOODS_COUNT": "MARCHANDISES_NB", "GOODS_DATA": "MARCHANDISES"}, "GPL v3 (CMaNGOS classic-db, ForeverDB.net)",
-     "9e3b68717f7223f0c16665bc4c08202cae977c89f2ed32b7432e36fb0e01d532"),
+# dépôt, fichier, sortie, renommages, licence ; le commit et l'empreinte SHA-256 de chaque fichier sont dans
+# outils/epingles.json (tenu à jour par outils/veille.py).
+SOURCES = [
+    ("dropdon", "Data/Drops.lua", "Butins.lua", {"DROPS": "BUTINS"}, "MIT (DonCoohd) ; données d'All The Things (MIT)"),
+    ("dropdon", "Data/Names.lua", "Objets.lua", {"ITEM_FALLBACK": "OBJETS"}, "MIT (DonCoohd) ; données d'All The Things (MIT)"),
+    ("dondata", "Data/Dungeon_Entrances.lua", "Entrees.lua", {"DUNGEON_ENTRANCES": "ENTREES"}, "MIT (DonCoohd)"),
+    ("guildon-crafts", "Data/Recipes.lua", "Recettes.lua", {"RECIPES": "RECETTES"},
+     "GPL v3 (CMaNGOS classic-db, ForeverDB.net) ; All The Things (MIT)"),
+    ("finddon", "Data/NPCs.lua", "PNJ.lua", {"NPC_COUNT": "PNJ_NB", "NPC_DATA": "PNJ"},
+     "GPL v3 (CMaNGOS classic-db, ForeverDB.net) ; All The Things (MIT)"),
+    ("finddon", "Data/Goods.lua", "Marchandises.lua", {"GOODS_COUNT": "MARCHANDISES_NB", "GOODS_DATA": "MARCHANDISES"},
+     "GPL v3 (CMaNGOS classic-db, ForeverDB.net)"),
 ]
+EPINGLES = pathlib.Path(__file__).resolve().parent / "epingles.json"
+
+
+def pins():
+    """Liste (dépôt, commit, fichier, sortie, renommages, licence, sha256 attendu) d'après epingles.json."""
+    data = json.loads(EPINGLES.read_text(encoding="utf-8"))["donnees"]
+    out = []
+    for repo, path, name, renames, licence in SOURCES:
+        entry = data[repo]
+        out.append((repo, entry["commit"], path, name, renames, licence, entry["fichiers"][path]))
+    return out
 
 # Rien d'exécutable dans des fichiers de données : seulement des tables et des chaînes.
 FORBIDDEN = re.compile(r"\b(function|require|loadstring|load|setfenv|getfenv|RunScript|_G|rawset|rawget|pcall)\b")
@@ -92,13 +96,15 @@ def convert(raw, repo, sha, path, renames, licence):
         f"-- commit {sha}). Licence : {licence}. Voir LICENCE.txt et TIERS.txt.\n"
         f"-- Fichier produit par outils/donnees.py : ne pas modifier à la main.\n"
     )
-    return banner + text.replace(head, head + "ns.ext = ns.ext or {}\n", 1)
+    # (pour /iti controle : d'où vient ce fichier)
+    source = f'ns.ext.SOURCES = ns.ext.SOURCES or {{}}\nns.ext.SOURCES["{repo}/{path}"] = "{sha[:7]}"\n'
+    return banner + text.replace(head, head + "ns.ext = ns.ext or {}\n" + source, 1)
 
 
 def main():
     show = "--empreintes" in sys.argv
     OUT.mkdir(parents=True, exist_ok=True)
-    for repo, sha, path, out, renames, licence, expected in PINS:
+    for repo, sha, path, out, renames, licence, expected in pins():
         raw = fetch(repo, sha, path)
         digest = hashlib.sha256(raw).hexdigest()
         if show:

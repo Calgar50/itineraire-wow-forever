@@ -153,6 +153,24 @@ suffit pour qu'elle le laisse tranquille).
 - Activer / désactiver : relance l'installateur avec `-ActiverMajAuto` ou `-DesactiverMajAuto`.
 - Dans le jeu : Itinéraire annonce ce qui a été mis à jour depuis ta dernière session.
 
+### Données toujours à jour (veille quotidienne)
+
+Les données reprises d'autres projets (listes de Questie, butins et objets de Dropdon, entrées de DonData, recettes
+de Guildon Crafts, PNJ et marchandises de Finddon, camps de farm de Forever Routes) sont surveillées **chaque jour
+sur GitHub** (`.github/workflows/veille-donnees.yml`, même quand ton PC est éteint) par `outils/veille.py` :
+
+1. une source qui a vraiment changé (contenu repris différent, pas une simple republication) est téléchargée,
+   ses empreintes SHA-256 vérifiées, ses fichiers contrôlés (des tables seulement, aucune ligne de code) et sa
+   vraisemblance testée (une liste qui fondrait de plus de 30 % est refusée) ;
+2. toute la suite de tests passe, vraie base QuestieDB comprise ;
+3. une 2e étape, la seule qui ait le droit de publier et qui ne lance rien de venu d'ailleurs
+   (`outils/verifier_maj.py`), recopie les fichiers autorisés, monte la version (x.y.z+1) et publie ;
+4. la mise à jour automatique ci-dessus l'installe chez toi dans les 4 heures (WoW fermé).
+
+En cas d'échec, rien n'est publié et un ticket « Veille des données : échec » s'ouvre sur GitHub. Dans le jeu,
+`/iti controle` (« Données embarquées ») dit de quelles versions viennent les données et prévient si Questie est
+plus récent que les listes d'Itinéraire. Versions épinglées : `outils/epingles.json`.
+
 ### Sécurité de l'installateur
 
 - Téléchargements en HTTPS depuis GitHub, et depuis CurseForge pour DungeonJournal (adresses et redirections

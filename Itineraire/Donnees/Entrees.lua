@@ -3,6 +3,8 @@
 -- Fichier produit par outils/donnees.py : ne pas modifier à la main.
 local _, ns = ...
 ns.ext = ns.ext or {}
+ns.ext.SOURCES = ns.ext.SOURCES or {}
+ns.ext.SOURCES["dondata/Data/Dungeon_Entrances.lua"] = "2b94e52"
 ---------------------------------------------------------------------------
 -- (1.3.6, Daniel 10.10.2026: "the dungeon entrances must be described somewhere") Dungeon entrances
 -- where you walk in, in WoW Forever's own map coordinates:

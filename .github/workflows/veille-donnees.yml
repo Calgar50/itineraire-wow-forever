@@ -1,0 +1,131 @@
+# Veille des données d'Itinéraire, chaque jour (même PC éteint).
+# Questie, Forever Routes et les données de DonCoohd ont-ils changé ? Si oui : données régénérées et vérifiées, suite
+# de tests passée (vraie base QuestieDB comprise), puis nouvelle version publiée ; la mise à jour automatique de
+# l'installateur l'installe ensuite chez chaque joueur (WoW fermé).
+#
+# Sécurité : l'étape qui télécharge et exécute (sous Lua bridé) ce qui vient d'ailleurs n'a AUCUN droit d'écriture.
+# L'étape qui publie ne lance rien de venu d'ailleurs : elle recopie les fichiers autorisés, les contrôle
+# (outils/verifier_maj.py), refait les paquets avec le code du dépôt et publie. Actions épinglées par empreinte.
+name: Veille des données
+
+on:
+  schedule:
+    - cron: "23 3 * * *" # 4 h 23 à Paris (5 h 23 l'été)
+  workflow_dispatch:
+    inputs:
+      tester:
+        description: "Lancer aussi la suite de tests, même sans changement (essai)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veille-donnees
+  cancel-in-progress: false
+
+jobs:
+  preparer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      change: ${{ steps.veille.outputs.change }}
+      version: ${{ steps.veille.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: lupa (empreintes vérifiées)
+        run: python -m pip install --require-hashes --no-deps -r outils/requirements-veille.txt
+      - name: Veille des sources
+        id: veille
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TESTER: ${{ inputs.tester == true }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/maj"
+          if [ "$TESTER" = "true" ]; then EXTRA="--questie-toujours"; else EXTRA=""; fi
+          python -I outils/veille.py --appliquer --questie="$RUNNER_TEMP/questie" --resume="$RUNNER_TEMP/maj/resume.md" $EXTRA
+      - name: Tests hors jeu (dont la vraie base QuestieDB)
+        if: steps.veille.outputs.change == 'true' || inputs.tester == true
+        env:
+          ITI_QUESTIEDB: ${{ runner.temp }}/questie/QuestieDB
+        run: sh tests/run_all.sh python "$PWD/tests" "$PWD/Itineraire"
+      - name: Fichiers de la mise à jour
+        if: steps.veille.outputs.change == 'true'
+        env:
+          VERSION: ${{ steps.veille.outputs.version }}
+        run: |
+          git diff --name-only | while IFS= read -r f; do
+            mkdir -p "$RUNNER_TEMP/maj/$(dirname "$f")"
+            cp "$f" "$RUNNER_TEMP/maj/$f"
+          done
+          printf '%s\n' "$VERSION" > "$RUNNER_TEMP/maj/version.txt"
+          ls -R "$RUNNER_TEMP/maj"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.veille.outputs.change == 'true'
+        with:
+          name: maj
+          path: ${{ runner.temp }}/maj
+          retention-days: 7
+          if-no-files-found: error
+
+  publier:
+    needs: preparer
+    if: needs.preparer.outputs.change == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maj
+          path: ${{ runner.temp }}/maj
+      - name: Contrôle et recopie (aucun code venu d'ailleurs n'est lancé)
+        run: python -I outils/verifier_maj.py "$RUNNER_TEMP/maj"
+      - name: Paquets (code du dépôt)
+        run: python -I outils/paquet.py
+      - name: Commit, étiquette, publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' Itineraire/Itineraire.toc | tr -d '\r')
+          case "$V" in ""|*[!0-9.]*) echo "version invalide : $V"; exit 1 ;; esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Itineraire/Donnees Itineraire/Itineraire.toc outils/epingles.json CHANGELOG.md partage/paquet/_LISEZ-MOI.txt
+          git commit -m "Itinéraire $V : données à jour (veille automatique)"
+          git tag "v$V"
+          git push origin HEAD:main "v$V"
+          gh release create "v$V" "dist/Itineraire-v$V.zip" "dist/Itineraire-v$V-paquet.zip" \
+            --title "Itinéraire $V (données à jour)" --notes-file "$RUNNER_TEMP/maj/resume.md"
+
+  signaler:
+    needs: [preparer, publier]
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Ticket « veille en échec » (un seul ouvert à la fois)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          T="Veille des données : échec"
+          N=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$T\" in:title" --json number --jq 'length')
+          if [ "$N" = "0" ]; then
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$T" --body "La veille quotidienne a échoué : rien n'a été publié. Détails : $RUN_URL"
+          else
+            echo "ticket déjà ouvert"
+          fi

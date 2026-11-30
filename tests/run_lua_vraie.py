@@ -20,7 +20,8 @@ args = {}
 for kv in sys.argv[2:]:
     k, v = kv.split("=", 1)
     args[k] = v
-args.setdefault("QUESTIEDB", QUESTIEDB_DEFAUT)
+# (ITI_QUESTIEDB : dossier de QuestieDB décompressé par outils/veille.py, sur GitHub)
+args.setdefault("QUESTIEDB", os.environ.get("ITI_QUESTIEDB") or QUESTIEDB_DEFAUT)
 
 
 def reel(chemin):

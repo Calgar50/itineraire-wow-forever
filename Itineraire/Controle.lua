@@ -290,6 +290,51 @@ Check("Pilote automatique", function()
 	return OK, line
 end)
 
+-- Versions comparées nombre par nombre (« 12.16.0 » < « 12.17 »).
+local function Newer(a, b)
+	local pa, pb = {}, {}
+	for n in tostring(a or ""):gmatch("%d+") do
+		pa[#pa + 1] = tonumber(n)
+	end
+	for n in tostring(b or ""):gmatch("%d+") do
+		pb[#pb + 1] = tonumber(n)
+	end
+	for i = 1, math.max(#pa, #pb) do
+		local x, y = pa[i] or 0, pb[i] or 0
+		if x ~= y then
+			return x > y
+		end
+	end
+	return false
+end
+Controle.Newer = Newer
+
+Check("Données embarquées (à jour ?)", function()
+	local src = ns.ext and ns.ext.SOURCES or {}
+	local lists = src.Questie
+	local installed = ns.AddonVersion and ns.AddonVersion("Questie")
+	local parts = { "listes de Questie " .. tostring(lists or "?"), "camps de Forever Routes " .. tostring(src["Forever Routes"] or "?") }
+	local don = {}
+	for key, commit in pairs(src) do
+		if type(key) == "string" and key:find("/") then
+			don[#don + 1] = key:match("^[^/]+") .. "@" .. tostring(commit)
+		end
+	end
+	table.sort(don)
+	if #don > 0 then
+		parts[#parts + 1] = "DonCoohd " .. table.concat(don, " ")
+	end
+	local text = table.concat(parts, " · ") .. " (veille quotidienne sur GitHub, installée par la mise à jour automatique)"
+	if not lists then
+		return WATCH, text .. " : version des listes inconnue (Itinéraire d'avant la 3.4.1 ?)"
+	end
+	if installed and Newer(installed, lists) then
+		return WATCH, text .. string.format(" : Questie %s est installé, les listes viennent de la %s ; la veille les reprend"
+			.. " dans la journée (rien à faire)", tostring(installed), tostring(lists))
+	end
+	return OK, text
+end)
+
 Check("Bouton « Cibler »", function()
 	if ns.cibleMissing then
 		return BROKEN, "Cible.lua pas chargé"

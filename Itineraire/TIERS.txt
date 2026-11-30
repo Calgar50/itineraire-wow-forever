@@ -4,7 +4,8 @@
 Copyright (C) 2026 Calgar50.
 
 Le dossier `Itineraire/Donnees/` reprend des données d'autres projets, sans changer leur contenu (seul le nom des
-tables change, voir `outils/donnees.py` : commits épinglés, empreintes SHA-256 vérifiées).
+tables change, voir `outils/donnees.py` : commits épinglés dans `outils/epingles.json`, empreintes SHA-256
+vérifiées ; une veille quotidienne, `outils/veille.py`, reprend chaque jour les nouvelles versions vérifiées).
 
 | Fichier | Contenu | Repris de | Licence |
 | --- | --- | --- | --- |

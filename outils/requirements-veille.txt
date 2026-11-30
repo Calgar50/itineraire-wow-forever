@@ -1,0 +1,5 @@
+# lupa (Lua 5.1 dans Python) pour la veille des données et les tests hors jeu, sur GitHub (Linux, Python 3.12).
+# Empreintes de PyPI : pip refuse tout autre fichier.
+lupa==2.8 \
+    --hash=sha256:8cf4f064a0e5531afce2d7d750120c10c10f9529139af6ca6150d13151034398 \
+    --hash=sha256:d8022641b9ec8ecf2c5ecbe9f47e5a70e0b87c4b5ae921b92cb02a638e0acd08

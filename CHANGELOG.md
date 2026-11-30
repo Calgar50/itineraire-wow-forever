@@ -512,3 +512,25 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - `/iti controle` : « Bouton « Cibler » » et « Coins de farm » ; `/iti rapport` : lignes « Bouton Cibler » et « Farm ».
   - Test : `farm_test.lua` (XP classique, coin en tête quand tout est trop dur, disparition quand une quête se fait,
     macro de l'objectif puis du PNJ tout près, rien en combat, `/iti farm 2`, `stop`, `auto`, rapport).
+- v3.4.1 (30/11/2026) : « il faut être sûr que tout se mette à jour en permanence ». Veille quotidienne des données
+  sur GitHub Actions (`.github/workflows/veille-donnees.yml`, 4 h 23 à Paris + lancement à la main) :
+  - `outils/veille.py` : Questie (dernière version publiée, empreinte GitHub vérifiée), dépôts de DonCoohd (HEAD),
+    Forever Routes (CurseForge) ; ne compte que les changements de CONTENU repris ; régénère, contrôle la
+    vraisemblance (−30 % au plus), monte la version (x.y.z+1), note le CHANGELOG et le _LISEZ-MOI.
+  - Épingles dans `outils/epingles.json` (lues par `donnees.py` et `camps.py`).
+  - 1re étape sans droit d'écriture (téléchargements, Lua bridé, tests avec la vraie base QuestieDB via
+    `ITI_QUESTIEDB`) ; 2e étape seule à publier, sans rien lancer de venu d'ailleurs : `outils/verifier_maj.py`
+    (fichiers autorisés seulement, toc = ligne de version seulement et version qui monte, données sans code,
+    épingles au bon format), paquets refaits avec le code du dépôt, commit + étiquette + publication ; 3e étape :
+    ticket en cas d'échec. Actions épinglées par empreinte, lupa 2.8 par empreinte PyPI.
+  - `politique_questie.py` : Lua vraiment bridé (plus de `python`, d'évaluation, d'attributs Python, de bytecode,
+    de `load`, de `debug` hors traceback) ; `--sortie=`. `camps.py` : `--sortie=`.
+  - Chaque fichier de données note sa source (`ns.ext.SOURCES`) ; `/iti controle` : « Données embarquées ».
+  - Données rafraîchies dès aujourd'hui (elles dataient du 17/11) :
+    - dropdon (31d5469 du 2026-11-25) : Data/Drops.lua, Data/Names.lua
+    - guildon-crafts (3e8e3c3 du 2026-11-27) : Data/Recipes.lua
+    - finddon (f892ca8 du 2026-11-25) : Data/NPCs.lua, Data/Goods.lua
+  - Attrapé par les tests dès la 1re veille : Finddon a ajouté « ^prix^lot » à chaque ligne de Goods.lua (et « ^train »
+    à NPCs.lua) ; le lecteur des marchandises, ancré en fin de ligne, ne lisait plus RIEN (plus aucun vendeur
+    d'objet). `ParseGoods` lit maintenant les 5 premiers champs et ignore les suivants. (C'est le rôle de la suite de
+    tests avant toute publication automatique : sans elle, cette mise à jour aurait cassé les vendeurs.)

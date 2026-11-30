@@ -82,6 +82,10 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 5
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.4.1"] = {
+		"DONNÉES TOUJOURS À JOUR : une veille tourne chaque jour sur GitHub (même PC éteint). Dès qu'une source change (listes de Questie, butins et objets, recettes, PNJ et marchands, camps de farm), les données sont vérifiées, testées puis publiées, et ta mise à jour automatique les installe. Aujourd'hui : butins, objets, recettes, PNJ et marchands de Forever rafraîchis (ils dataient du 17/11).",
+		"/iti controle : nouvelle ligne « Données embarquées » (d'où viennent les données, et si Questie est plus récent que les listes d'Itinéraire).",
+	},
 	["3.4.0"] = {
 		"BOUTON « CIBLER » (à côté du bouton d'objet ; raccourci : Échap > Options > Raccourcis > Itinéraire) : un clic vise le plus proche des monstres de ton étape et lui met un crâne ; à une étape « Prendre » ou « Rendre », quand tu es tout près, il vise le PNJ et lui met un triangle vert. Fini de chercher le bon monstre ou le donneur dans la foule. MAJ + glisser pour le déplacer ; /iti reglages > Pilote pour le couper.",
 		"PLUS JAMAIS « RIEN À FAIRE » : quand aucune quête ne se fait maintenant (il te manque un niveau, un groupe…), le trajet ajoute en tête un COIN DE FARM de ton niveau, près de toi, avec l'XP de l'heure à ton rythme et le temps jusqu'au niveau suivant. Tes quêtes reviennent en tête dès qu'elles se font. /iti farm : les 3 meilleurs coins (XP) ; /iti farm or : les meilleurs pour l'or (monture !) ; /iti farm 2 pour en mettre un en tête ; /iti farm stop. Camps repris de Forever Routes (libre, GPL).",

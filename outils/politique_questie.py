@@ -12,7 +12,7 @@ Les fichiers de Questie sont exécutés dans lupa avec des remplaçants minimaux
 Lua), puis les deux tables sont écrites dans Itineraire/Donnees/Politique.lua avec la version de Questie et le SHA-256
 des fichiers lus. À relancer après une mise à jour de Questie qui touche ces listes.
 
-Usage : <python du venv lupa> -I outils/politique_questie.py [dossier de l'addon Questie]
+Usage : <python du venv lupa> -I outils/politique_questie.py [dossier de l'addon Questie] [--sortie=FICHIER]
 """
 import hashlib
 import pathlib
@@ -51,14 +51,38 @@ MODULES = modules
 """
 
 
+def refuser_attributs(obj, nom, ecriture):
+    # Le Lua ne voit jamais les attributs des objets Python (pas de __globals__, pas d'évasion par là).
+    raise AttributeError("accès refusé")
+
+
+# Lua bridé avant d'exécuter les fichiers de Questie : ni fichiers, ni commandes, ni bytecode, ni Python.
+BRIDE = r"""
+local rawloadstring = loadstring
+io, os, package, require, module, dofile, loadfile, python = nil, nil, nil, nil, nil, nil, nil, nil
+debug = { traceback = debug and debug.traceback }
+string.dump = nil
+local function charger(src, nom)
+  if type(src) ~= "string" then return nil, "source invalide" end
+  if src:byte(1) == 27 then return nil, "bytecode refusé" end
+  return rawloadstring(src, nom)
+end
+loadstring = charger
+load = function() return nil, "load refusé" end
+"""
+
+
 def main():
-    src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
+    args = [a for a in sys.argv[1:] if not a.startswith("--sortie=")]
+    out_path = next((pathlib.Path(a.split("=", 1)[1]) for a in sys.argv[1:] if a.startswith("--sortie=")), OUT)
+    src = pathlib.Path(args[0]) if args else DEFAULT
     toc = (src / "Questie_Forever.toc").read_text(encoding="utf-8", errors="replace")
     version = re.search(r"^## Version:\s*(\S+)", toc, re.M).group(1)
-    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    g = lua.globals()
-    for name in ("io", "os", "package", "dofile", "loadfile", "require"):
-        g[name] = None
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", version):
+        sys.exit(f"version de Questie inattendue : {version!r}")
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True, register_eval=False, register_builtins=False,
+                          attribute_filter=refuser_attributs)
+    lua.execute(BRIDE)
     lua.execute(STUBS)
     sums = []
     for rel in FILES:
@@ -90,6 +114,8 @@ def main():
            "-- Fichiers lus (SHA-256) :"]
     out += ["--   %s %s" % (rel, h) for rel, h in sums]
     out += ["local _, ns = ...", "ns.ext = ns.ext or {}",
+            "-- (pour /iti controle : version de Questie dont viennent ces listes)",
+            "ns.ext.SOURCES = ns.ext.SOURCES or {}", "ns.ext.SOURCES.Questie = \"" + version + "\"",
             "-- quêtes que Questie ne propose jamais",
             "local c = {}", "for id in (\"" + " ".join(str(i) for i in cachees) + "\"):gmatch(\"%d+\") do",
             "\tc[tonumber(id)] = true", "end", "ns.ext.CACHEES = c",
@@ -106,9 +132,9 @@ def main():
         out.append(line.rstrip())
     out.append("}")
     text = "\n".join(out) + "\n"
-    OUT.write_bytes(text.encode("utf-8"))
+    out_path.write_bytes(text.encode("utf-8"))
     print("Questie", version, ":", len(cachees), "quêtes cachées (dont", events, "d'événements et", len(aq_ids),
-          "de l'effort de guerre d'AQ),", len(tags), "étiquettes ->", OUT)
+          "de l'effort de guerre d'AQ),", len(tags), "étiquettes ->", out_path)
 
 
 if __name__ == "__main__":

@@ -1160,7 +1160,9 @@ local function ParseGoods()
 		return
 	end
 	for line in data:gmatch("[^\n]+") do
-		local id, _, _, free, limited = line:match("^(%d+)%^([^%^]+)%^(%l?)%^(%w*)%^(%w*)$")
+		-- objet^nom^groupe^vendeurs^vendeurs à stock limité[^prix^lot…] : les champs ajoutés plus tard par Finddon
+		-- (prix et lot depuis le 25/11/2026) sont ignorés, pas bloquants
+		local id, _, _, free, limited = line:match("^(%d+)%^([^%^]*)%^(%l?)%^(%w*)%^(%w*)")
 		id = tonumber(id)
 		if id then
 			local list = {}
