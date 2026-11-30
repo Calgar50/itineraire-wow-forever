@@ -1,7 +1,8 @@
 # Veille des données d'Itinéraire, chaque jour (même PC éteint).
 # Questie, Forever Routes et les données de DonCoohd ont-ils changé ? Si oui : données régénérées et vérifiées, suite
 # de tests passée (vraie base QuestieDB comprise), puis nouvelle version publiée ; la mise à jour automatique de
-# l'installateur l'installe ensuite chez chaque joueur (WoW fermé).
+# l'installateur l'installe ensuite chez chaque joueur (WoW fermé). Les tests tournent CHAQUE jour avec la dernière
+# QuestieDB publiée, même sans changement : une QuestieDB qui casserait Itinéraire ouvre un ticket.
 #
 # Sécurité : l'étape qui télécharge et exécute (sous Lua bridé) ce qui vient d'ailleurs n'a AUCUN droit d'écriture.
 # L'étape qui publie ne lance rien de venu d'ailleurs : elle recopie les fichiers autorisés, les contrôle
@@ -12,11 +13,6 @@ on:
   schedule:
     - cron: "23 3 * * *" # 4 h 23 à Paris (5 h 23 l'été)
   workflow_dispatch:
-    inputs:
-      tester:
-        description: "Lancer aussi la suite de tests, même sans changement (essai)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -45,13 +41,12 @@ jobs:
         id: veille
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TESTER: ${{ inputs.tester == true }}
         run: |
           mkdir -p "$RUNNER_TEMP/maj"
-          if [ "$TESTER" = "true" ]; then EXTRA="--questie-toujours"; else EXTRA=""; fi
-          python -I outils/veille.py --appliquer --questie="$RUNNER_TEMP/questie" --resume="$RUNNER_TEMP/maj/resume.md" $EXTRA
-      - name: Tests hors jeu (dont la vraie base QuestieDB)
-        if: steps.veille.outputs.change == 'true' || inputs.tester == true
+          python -I outils/veille.py --appliquer --questie="$RUNNER_TEMP/questie" --questie-toujours --resume="$RUNNER_TEMP/maj/resume.md"
+      # Chaque jour, même sans changement : Itinéraire est rejoué avec la DERNIÈRE QuestieDB publiée (celle que la
+      # mise à jour automatique installera) ; un échec ouvre un ticket avant que ça casse en jeu.
+      - name: Tests hors jeu (dont la vraie base QuestieDB la plus récente)
         env:
           ITI_QUESTIEDB: ${{ runner.temp }}/questie/QuestieDB
         run: sh tests/run_all.sh python "$PWD/tests" "$PWD/Itineraire"
