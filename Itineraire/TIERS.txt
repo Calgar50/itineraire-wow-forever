@@ -36,6 +36,9 @@ vérifiées ; une veille quotidienne, `outils/veille.py`, reprend chaque jour le
   `Core/Grind.lua` et `Core/Prices.lua`, et le bouton « Cibler » (`Cible.lua`) de son `UI/TargetButton.lua`. Ses
   chances de butin, pièces et temps de réapparition viennent de **VMaNGOS** (https://github.com/vmangos/core, GNU GPL
   v2 ou plus récente).
+- Tests hors jeu seulement (`tests/cartes_reelles.lua`) : les rectangles des zones de **Shortest Path Forever**
+  (`Data/Zones.lua`, GPL v3) sont lus sur place dans l'addon installé (ou téléchargé par la veille) ; rien n'est
+  copié dans le dépôt.
 - Itinéraire lit aussi en jeu, sans rien copier, l'addon **Questie** (s'il est là : réglages automatiques, quête
   suivie, moteur de secours) et **Shortest Path Forever** quand ils sont installés.
 - Les **plans de talents** (`Autonomie.lua`) sont écrits pour Itinéraire ; les arbres de talents de Forever (noms,

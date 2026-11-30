@@ -4,7 +4,8 @@ La 1re étape (outils/veille.py + tests) tourne sans droit d'écriture et rend s
 de publier, ne lance AUCUN code venu d'ailleurs : elle recopie seulement les fichiers autorisés et les vérifie.
 
   - seuls ces fichiers peuvent changer : Itineraire/Donnees/*.lua, Itineraire/Itineraire.toc (ligne « ## Version »
-    seulement, et la version doit monter), outils/epingles.json, CHANGELOG.md, partage/paquet/_LISEZ-MOI.txt ;
+    seulement, et la version doit monter), outils/epingles.json, outils/feu-vert.json (feu vert de l'installateur
+    pour Questie, après des tests verts), CHANGELOG.md, partage/paquet/_LISEZ-MOI.txt ;
   - les fichiers de données ne contiennent que des tables et des chaînes (aucun mot de code interdit, aucune
     référence à autre chose que ns.ext) ;
   - epingles.json : commits et empreintes au bon format.
@@ -20,7 +21,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALLOWED = [re.compile(p) for p in (r"Itineraire/Donnees/[A-Za-z]+\.lua", r"Itineraire/Itineraire\.toc",
-                                    r"outils/epingles\.json", r"CHANGELOG\.md", r"partage/paquet/_LISEZ-MOI\.txt")]
+                                    r"outils/epingles\.json", r"outils/feu-vert\.json", r"CHANGELOG\.md",
+                                    r"partage/paquet/_LISEZ-MOI\.txt")]
 FORBIDDEN = re.compile(r"\b(function|require|loadstring|load|dofile|loadfile|setfenv|getfenv|RunScript|_G|rawset|rawget"
                        r"|pcall|xpcall|setmetatable|getmetatable|CreateFrame|hooksecurefunc|SendChatMessage)\b")
 MAX_FILE = 64 * 1024 * 1024
@@ -57,6 +59,13 @@ def check(rel, new_bytes):
         vo, vn = version_of(old), version_of(text)
         if not (vo and vn and vn > vo):
             raise ValueError(f"Itineraire.toc : la version doit monter ({vo} -> {vn})")
+    elif rel == "outils/feu-vert.json":
+        data = json.loads(text)
+        for key in ("questie", "questiedb"):
+            if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", str(data.get(key, ""))):
+                raise ValueError(f"feu-vert.json : {key} invalide")
+        if set(data) - {"_lisez-moi", "questie", "questiedb", "teste"}:
+            raise ValueError("feu-vert.json : clés inattendues")
     elif rel == "outils/epingles.json":
         pins = json.loads(text)
         for repo, e in pins["donnees"].items():
@@ -94,8 +103,11 @@ def main():
         except (ValueError, KeyError, UnicodeDecodeError, json.JSONDecodeError) as e:
             sys.exit(f"refusé : {e}")
         staged.append((rel, data))
-    if not any(rel == "Itineraire/Itineraire.toc" for rel, _ in staged):
-        sys.exit("refusé : pas de nouvelle version dans la mise à jour")
+    data_changed = any(rel.startswith("Itineraire/") or rel == "outils/epingles.json" for rel, _ in staged)
+    if data_changed and not any(rel == "Itineraire/Itineraire.toc" for rel, _ in staged):
+        sys.exit("refusé : données changées sans nouvelle version")
+    if not staged:
+        sys.exit("refusé : mise à jour vide")
     for rel, data in staged:
         dest = (ROOT / rel).resolve()
         if ROOT not in dest.parents:

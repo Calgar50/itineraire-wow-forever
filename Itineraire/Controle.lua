@@ -454,6 +454,68 @@ function Controle.Run()
 	return table.concat(lines, "\n"), counts, summary
 end
 
+-------------------------------------------------------------------------------
+-- Contrôle automatique : à chaque session (après le démarrage) et à la déconnexion, sans rien afficher. Gardé dans
+-- la sauvegarde du personnage : ItineraireCharDB.controle (le dernier compte rendu complet) et .controles (les 10
+-- derniers en bref : compteurs et lignes à surveiller ou en panne). Le tchat ne prévient que pour une NOUVELLE panne.
+-------------------------------------------------------------------------------
+local AUTO_KEEP = 10
+
+local function CheckName(line)
+	return line:match("^%[[^%]]+%] (.-) : ") or line
+end
+
+function Controle.Auto(moment)
+	if not ns.char or (ns.db and ns.db.autoControle == false) then
+		return nil
+	end
+	local started = debugprofilestop and debugprofilestop() or 0
+	local ok, report, counts = pcall(Controle.Run)
+	if not ok or type(report) ~= "string" or type(counts) ~= "table" then
+		if ns.OnError then
+			ns.OnError("contrôle automatique : " .. tostring(report))
+		end
+		return nil
+	end
+	local problems = {}
+	for line in report:gmatch("[^\n]+") do
+		if line:find("^%[À SURVEILLER%]") or line:find("^%[EN PANNE%]") then
+			problems[#problems + 1] = line:sub(1, 300)
+		end
+	end
+	local list = type(ns.char.controles) == "table" and ns.char.controles or {}
+	local before = {}
+	local prev = list[#list]
+	for _, line in ipairs(prev and type(prev.problems) == "table" and prev.problems or {}) do
+		if line:find("^%[EN PANNE%]") then
+			before[CheckName(line)] = true
+		end
+	end
+	local fresh = {}
+	for _, line in ipairs(problems) do
+		local name = CheckName(line)
+		if line:find("^%[EN PANNE%]") and not before[name] then
+			fresh[#fresh + 1] = name
+		end
+	end
+	local entry = {
+		at = date("%Y-%m-%d %H:%M:%S"), moment = moment,
+		version = ns.AddonVersion and ns.AddonVersion("Itineraire") or nil,
+		ok = counts.ok, attention = counts.attention, panne = counts.panne, problems = problems,
+		ms = debugprofilestop and math.floor(debugprofilestop() - started) or nil,
+	}
+	list[#list + 1] = entry
+	while #list > AUTO_KEEP do
+		table.remove(list, 1)
+	end
+	ns.char.controles = list
+	ns.char.controle = { at = entry.at, moment = moment, report = report:sub(1, 40000) }
+	if #fresh > 0 and moment ~= "déconnexion" then
+		ns.Print("|cffff5555contrôle automatique : en panne|r : " .. table.concat(fresh, ", ") .. " (/iti controle pour le détail).")
+	end
+	return entry
+end
+
 function Controle.Show()
 	local text, counts, summary = Controle.Run()
 	ns.Print("contrôle en jeu : " .. summary .. (counts.panne + counts.attention > 0 and " (détail dans la fenêtre)" or "."))

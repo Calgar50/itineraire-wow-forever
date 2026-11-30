@@ -1477,6 +1477,16 @@ function UI.Refresh(plan)
 		elseif plan.levelEnd and plan.level and plan.levelEnd >= plan.level + 0.05 then
 			text = text .. " · niv " .. string.format("%.1f", plan.levelEnd):gsub("%.", ",") .. " à la fin"
 		end
+		-- Combien de temps jusqu'au niveau suivant et jusqu'au 40 (monture), à ton rythme (Montee.ETA)
+		local okE, eta = pcall(function()
+			return ns.Montee.ETA()
+		end)
+		if okE and type(eta) == "table" and not plan.group and not plan.turninOnly then
+			local level = UnitLevel and UnitLevel("player") or plan.level or 1
+			text = text .. "\n|cff999999Niveau " .. (level + 1) .. " dans " .. Duration(eta.next)
+				.. (eta.toGoal and (" · niveau " .. eta.goal .. (eta.goal == 40 and " (monture)" or "") .. " dans " .. Duration(eta.toGoal)) or "")
+				.. " à ton rythme|r"
+		end
 		summary:SetText(text)
 	end
 	if buttons.soiree then

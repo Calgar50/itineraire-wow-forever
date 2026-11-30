@@ -79,9 +79,15 @@ end
 -- Dépôt public d'Itinéraire (paquet, installateur, nouveautés).
 ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 -- Version de l'installateur attendue par cette version d'Itinéraire (Installateur.lua est écrit par lui).
-ns.INSTALLER_WANTED = 5
+ns.INSTALLER_WANTED = 6
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.5.0"] = {
+		"CONTRÔLE AUTOMATIQUE : le /iti controle tourne tout seul à chaque connexion et à la déconnexion, sans rien afficher ; le résultat est gardé dans la sauvegarde (les 10 derniers). Le tchat ne parle que si quelque chose tombe EN PANNE. /iti controle auto pour couper.",
+		"TEMPS JUSQU'AU 40 : la fenêtre dit dans combien de temps tu passes le niveau suivant et le niveau 40 (monture), à ton rythme.",
+		"QUÊTES DE FOREVER INCONNUES DE LA BASE : Itinéraire retient où tu les prends et où tu les rends ; tes autres personnages en profitent (le trajet les y emmène).",
+		"Plus sûr : une nouvelle version de Questie n'est installée qu'une fois que tous les tests d'Itinéraire sont passés avec elle (installateur 6 : relance une fois le paquet). Et les trajets sont maintenant testés chaque jour sur les vraies cartes (Hautebrande comprise).",
+	},
 	["3.4.1"] = {
 		"DONNÉES TOUJOURS À JOUR : une veille tourne chaque jour sur GitHub (même PC éteint). Dès qu'une source change (listes de Questie, butins et objets, recettes, PNJ et marchands, camps de farm), les données sont vérifiées, testées puis publiées, et ta mise à jour automatique les installe. Aujourd'hui : butins, objets, recettes, PNJ et marchands de Forever rafraîchis (ils dataient du 17/11).",
 		"/iti controle : nouvelle ligne « Données embarquées » (d'où viennent les données, et si Questie est plus récent que les listes d'Itinéraire).",
@@ -1394,7 +1400,7 @@ function ns.CheckVersions()
 	db.newsSeen = mine or db.newsSeen
 	local info = ns.InstallerInfo()
 	if info and info.version < ns.INSTALLER_WANTED then
-		ns.Print("un nouvel installateur est sorti (DungeonJournal, ForeverCore inclus dans Shortest Path) : télécharge le paquet sur " .. ns.HOME
+		ns.Print("un nouvel installateur est sorti (6 : une nouvelle Questie attend que les tests d'Itinéraire passent avec elle) : télécharge le paquet sur " .. ns.HOME
 			.. " (onglet Releases) et relance-le. En attendant, tes mises à jour continuent.")
 	end
 	if ns.gearMissing then
@@ -1446,6 +1452,17 @@ local function WaitForQuestie()
 			-- Recherche des améliorations d'équipement : après le 1er calcul du trajet (rien ne presse).
 			C_Timer.After(25, function()
 				pcall(ns.Gear.Rescan)
+			end)
+			-- Relevé des cartes du jeu (une fois par version du jeu, sans rien afficher : sert aux tests hors jeu)
+			C_Timer.After(45, function()
+				local okM, errM = pcall(ns.Geo.RecordMaps, ns.db)
+				if not okM then
+					OnError("relevé des cartes : " .. tostring(errM))
+				end
+			end)
+			-- Contrôle automatique de la session (rien d'affiché, sauf une nouvelle panne)
+			C_Timer.After(90, function()
+				pcall(ns.Controle.Auto, "connexion")
 			end)
 			C_Timer.NewTicker(5, function()
 				ns.Group.Tick()
@@ -1534,6 +1551,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 		self:RegisterEvent("QUEST_COMPLETE")
 		self:RegisterEvent("QUEST_FINISHED")
 		self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+		self:RegisterEvent("PLAYER_LOGOUT")
 		for _, e in ipairs({ "ITEM_DATA_LOAD_RESULT", "GET_ITEM_INFO_RECEIVED", "TRADE_SKILL_SHOW",
 			"TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED" }) do
 			pcall(self.RegisterEvent, self, e) -- (un événement inconnu de cette version du jeu ne bloque rien)
@@ -1619,6 +1637,9 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 				pcall(ns.Gear.Rescan) -- nouveau niveau : nouveaux objets portables
 			end)
 		end
+	elseif event == "PLAYER_LOGOUT" then
+		-- Dernier contrôle de la session, gardé dans la sauvegarde (écrite juste après par le jeu)
+		pcall(ns.Controle.Auto, "déconnexion")
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_DISABLED" then
 		ns.UI.UpdateVisibility()
 	elseif event == "TAXIMAP_OPENED" then
@@ -2105,6 +2126,10 @@ SlashCmdList.ITINERAIRE = function(msg)
 		else
 			ns.Tri.Toggle(true)
 		end
+	elseif msg == "controle auto" or msg == "contrôle auto" then
+		ns.db.autoControle = ns.db.autoControle == false
+		ns.Print("contrôle automatique à chaque session (gardé dans la sauvegarde, tchat seulement si une panne apparaît) : "
+			.. (ns.db.autoControle ~= false and "|cff00ff00oui|r" or "|cffff9933non|r") .. ".")
 	elseif msg == "controle" or msg == "contrôle" or msg == "test" or msg == "verifier" or msg == "vérifier" then
 		if ns.controleMissing then
 			ns.Print("le contrôle arrive avec un nouveau fichier : quitte et relance complètement WoW.")

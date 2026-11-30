@@ -534,3 +534,31 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     à NPCs.lua) ; le lecteur des marchandises, ancré en fin de ligne, ne lisait plus RIEN (plus aucun vendeur
     d'objet). `ParseGoods` lit maintenant les 5 premiers champs et ignore les suivants. (C'est le rôle de la suite de
     tests avant toute publication automatique : sans elle, cette mise à jour aurait cassé les vendeurs.)
+- v3.5.0 (30/11/2026) : « go pour tout » (6 pistes proposées).
+  - Contrôle automatique (`Controle.Auto`) : 90 s après le démarrage et à `PLAYER_LOGOUT`, `Controle.Run` sans
+    affichage ; `ItineraireCharDB.controle` (dernier compte rendu complet, 40 000 caractères au plus) et `.controles`
+    (10 derniers : compteurs, lignes à surveiller / en panne, durée). Tchat seulement pour une panne absente du
+    contrôle précédent. `/iti controle auto`.
+  - Relevé des cartes (`Geo.RecordMaps`) : une fois par version du jeu (`GetBuildInfo`), 100 cartes toutes les
+    0,2 s hors combat, identifiants 1 à 3000 : nom, type, parent, coins (0,0), (1,0), (1,1) en coordonnées du monde,
+    niveaux, dans `ItineraireDB.cartes`. `outils/cartes.py <sauvegarde du compte>` en fait `tests/cartes.lua` (Lua
+    bridé pour lire la sauvegarde).
+  - Tests sur les vraies cartes : `tests/cartes_reelles.lua` (`VraiesCartes()` : relevé en jeu, sinon rectangles
+    des zones de Shortest Path lus sur place, `SPDIR` / `ITI_SPDIR`) ; `trajet_vrai_test.lua` rejoue le rapport du
+    29/11 (Moulin-de-Tarren, niveau 28, 4 quêtes des Contreforts + 2 de Kalimdor) : 1re étape aux Contreforts, 546
+    faisable, Kalimdor après, coins de farm du bon continent. La veille télécharge Shortest Path (Data/Zones.lua
+    seulement, empreinte vérifiée) pour le jouer chaque jour.
+  - Feu vert de l'installateur : `outils/feu_vert.py` écrit `outils/feu-vert.json` (Questie + QuestieDB testées)
+    quand la suite est verte ; la veille le publie (commit seul, sans nouvelle version). Installateur 6 : une
+    nouvelle Questie ou QuestieDB attend ce feu vert (`Get-FeuVert`, `-SansFeuVert` pour passer outre ; jamais pour
+    une 1re installation). `ns.INSTALLER_WANTED = 6`.
+  - Quêtes retenues en jouant (`Data.NoteOffered` / `NoteDone`, `QUEST_DETAIL` / `QUEST_ACCEPTED` et
+    `QUEST_COMPLETE` / `QUEST_TURNED_IN`) : donneur ou receveur que la base ne place pas, avec le PNJ (GUID) et la
+    position, dans `ItineraireDB.capture` (compte entier, 400 par liste) ; `StarterPoints` / `FinisherPoints`
+    s'en servent quand la base n'a rien.
+  - Temps jusqu'au niveau suivant et jusqu'au 40 (`Montee.ETA`, table d'XP classique mise à l'échelle sur l'XP du
+    niveau en cours) sous le résumé de la fenêtre.
+  - Mémoire : mesurée (données reprises = 4 Mo, dont recettes 1,3 Mo et camps 0,9 Mo) ; chargement à la demande
+    pas fait, le gain ne se verrait pas.
+  - Tests : `session_test.lua` (relevé des cartes, contrôle automatique, quêtes retenues, temps jusqu'au 40),
+    `trajet_vrai_test.lua`.

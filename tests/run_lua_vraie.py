@@ -28,9 +28,16 @@ def reel(chemin):
     return os.path.normcase(os.path.realpath(chemin))
 
 
-# Dossiers lisibles : les tests, l'addon testé, la vraie base. Rien d'autre.
+# Shortest Path installé (Data/Zones.lua : rectangles des zones, pour tests/cartes_reelles.lua), s'il est là.
+SPDIR_DEFAUT = r"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\ShortestPathForever"
+if "SPDIR" not in args:
+    sp = os.environ.get("ITI_SPDIR") or SPDIR_DEFAUT
+    if os.path.isdir(sp):
+        args["SPDIR"] = sp
+
+# Dossiers lisibles : les tests, l'addon testé, la vraie base, Shortest Path. Rien d'autre.
 racines = [reel(os.path.dirname(os.path.abspath(sys.argv[1])))]
-for cle in ("TESTS", "ADDON_DIR", "QUESTIEDB"):
+for cle in ("TESTS", "ADDON_DIR", "QUESTIEDB", "SPDIR"):
     if cle in args:
         racines.append(reel(args[cle]))
 

@@ -147,6 +147,82 @@ function Geo.Walk(a, b, speed)
 	return d and (d * WALK_FACTOR * Geo.PaceAt(b) / (speed or Geo.Speed())) or nil
 end
 
+-------------------------------------------------------------------------------
+-- Relevé des cartes du jeu, une fois par version du jeu, sans rien afficher (quelques cartes par image) : nom, type,
+-- parent, trois coins en coordonnées du monde, niveaux. Gardé dans ItineraireDB.cartes (aucune donnée personnelle) ;
+-- outils/cartes.py en fait tests/cartes.lua, pour vérifier hors jeu les trajets sur les VRAIES cartes.
+-------------------------------------------------------------------------------
+local MAP_LAST_ID = 3000
+local MAPS_PER_TICK = 100
+
+local function Round(v)
+	return math.floor(v * 100 + 0.5) / 100
+end
+
+local function Corner(map, x, y)
+	local ok, instance, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+	if not (ok and Plain(instance) and pos and pos.GetXY) then
+		return nil
+	end
+	local a, b = pos:GetXY()
+	if not (Plain(a) and Plain(b)) then
+		return nil
+	end
+	return instance, { Round(a), Round(b) }
+end
+
+function Geo.MapsBuild()
+	local version, build = (GetBuildInfo or function() end)()
+	return tostring(version or "?") .. "." .. tostring(build or "?")
+end
+
+function Geo.RecordMaps(db, done)
+	if not (db and C_Map and C_Map.GetMapInfo and C_Map.GetWorldPosFromMapPos and CreateVector2D and C_Timer) then
+		return false
+	end
+	local key = Geo.MapsBuild()
+	if type(db.cartes) == "table" and db.cartes.build == key and db.cartes.complet then
+		return false
+	end
+	local maps, id, count = {}, 0, 0
+	local ticker
+	ticker = C_Timer.NewTicker(0.2, function()
+		if InCombatLockdown and InCombatLockdown() then
+			return -- (en combat : on attend)
+		end
+		for _ = 1, MAPS_PER_TICK do
+			id = id + 1
+			if id > MAP_LAST_ID then
+				ticker:Cancel()
+				db.cartes = { build = key, at = date("%Y-%m-%d"), complet = true, nombre = count, maps = maps }
+				if done then
+					pcall(done, count)
+				end
+				return
+			end
+			local ok, info = pcall(C_Map.GetMapInfo, id)
+			if ok and type(info) == "table" and type(info.name) == "string" and Plain(info.mapType) then
+				local e = { n = info.name, t = info.mapType, p = Plain(info.parentMapID) }
+				local i0, a = Corner(id, 0, 0)
+				local i1, c = Corner(id, 1, 0)
+				local i2, b = Corner(id, 1, 1)
+				if i0 and i1 == i0 and i2 == i0 then
+					e.i, e.a, e.c, e.b = i0, a, c, b
+				end
+				if C_Map.GetMapLevels then
+					local okL, lo, hi = pcall(C_Map.GetMapLevels, id)
+					if okL and Plain(lo) and Plain(hi) and lo > 0 then
+						e.lo, e.hi = lo, hi
+					end
+				end
+				maps[id] = e
+				count = count + 1
+			end
+		end
+	end)
+	return true
+end
+
 -- La « région » d'une carte : la zone qui la contient (une grotte, un étage de ville ou une
 -- sous-carte remontent à leur zone). Gardé en cache.
 local zoneOf = {}

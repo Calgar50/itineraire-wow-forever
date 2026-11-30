@@ -45,7 +45,14 @@ Il ne suit pas un guide figé : le trajet se recalcule à chaque quête prise, r
   Au bout de 20 min sans que le jeu le compte, il refait confiance au jeu.
 - **Contrôle en jeu** (`/iti controle`) : chaque partie de l'addon est vérifiée pour de vrai dans ton jeu (Questie,
   Shortest Path, trajet, niveau de ta zone, pierre de foyer, talents, équipement, barres, pilote, DungeonJournal,
-  métiers, mise à jour automatique) ; le compte rendu, rapport complet compris, est prêt à copier-coller.
+  métiers, mise à jour automatique) ; le compte rendu, rapport complet compris, est prêt à copier-coller. Il tourne
+  aussi **tout seul** à chaque connexion et déconnexion, sans rien afficher : le résultat est gardé dans la
+  sauvegarde du personnage (les 10 derniers), et le tchat ne parle que d'une nouvelle panne (`/iti controle auto`
+  pour couper).
+- **Temps jusqu'au 40** : sous le résumé de la fenêtre, dans combien de temps tu passes le niveau suivant et le
+  niveau 40 (monture), à ton rythme.
+- **Quêtes de Forever inconnues de la base** : Itinéraire retient où tu les prends et où tu les rends (PNJ et
+  position, pour tout le compte) ; le trajet de tes autres personnages les y emmène.
 - **Trier mon journal** (`/iti tri`, sur ta demande seulement) : la liste des quêtes grises (trop basses pour te
   rapporter de l'XP), échouées ou qui ne te rapportent presque rien, avec la raison. Tu coches, tu confirmes (deux
   clics), elles sont abandonnées, puis le journal est relu pour vérifier. Gardées d'office : la quête suivie, les
@@ -171,6 +178,12 @@ En cas d'échec, rien n'est publié et un ticket « Veille des données : échec
 `/iti controle` (« Données embarquées ») dit de quelles versions viennent les données et prévient si Questie est
 plus récent que les listes d'Itinéraire. Versions épinglées : `outils/epingles.json`.
 
+La même veille rejoue chaque jour toute la suite de tests avec la **dernière** version de Questie et QuestieDB, et
+sur les **vraies cartes** du jeu (Royaumes de l'Est compris : relevé fait en jeu par Itinéraire, ou rectangles des
+zones de Shortest Path). Verte, elle donne le **feu vert** (`outils/feu-vert.json`) : l'installateur 6 n'installe
+une nouvelle Questie qu'après ce feu vert, sinon il garde la version en place (`-SansFeuVert` pour passer outre ; une
+première installation n'attend jamais). Une Questie qui casserait Itinéraire reste ainsi en attente chez toi.
+
 ### Sécurité de l'installateur
 
 - Téléchargements en HTTPS depuis GitHub, et depuis CurseForge pour DungeonJournal (adresses et redirections
@@ -200,7 +213,7 @@ plus récent que les listes d'Itinéraire. Versions épinglées : `outils/epingl
 | `/iti cible [marques]` | bouton « Cibler » : afficher / masquer (ou viser sans marquer) |
 | `/iti sacs` | vider mes sacs : vendre ou jeter ce qui ne sert plus (tu coches, tu confirmes) |
 | `/iti tri` | trier mon journal : abandonner les quêtes grises ou inutiles (tu coches, tu confirmes) |
-| `/iti controle` | contrôle en jeu de tout l'addon, compte rendu à copier |
+| `/iti controle [auto]` | contrôle en jeu de tout l'addon, compte rendu à copier (`auto` : le contrôle de chaque session, marche / arrêt) |
 | `/iti pilote` | pilote automatique : marche / arrêt |
 | `/iti talents` | plan de talents suivi et prochain point (et la question, s'il y a un point à mettre) |
 | `/iti equipement` | la fenêtre Équipement |

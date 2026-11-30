@@ -16,6 +16,7 @@ Sans option : dit seulement ce qui a changé (rien n'est écrit).
 --questie=DOSSIER  où décompresser Questie et QuestieDB (sert aussi aux tests sur la vraie base) ; téléchargés
                    seulement si Questie a changé ou s'il y a autre chose à tester.
 --questie-toujours avec --questie : décompresse Questie et QuestieDB même sans changement (essai des tests).
+--shortest-path=DOSSIER  y met Data/Zones.lua de la dernière version de Shortest Path (tests sur les vraies cartes).
 --resume=FICHIER   résumé en Markdown (notes de version).
 Si GITHUB_OUTPUT est défini : change=true|false et version=… y sont écrits (GitHub Actions).
 Code de sortie : 0 (rien à faire, ou fait), 1 (erreur : ne rien publier).
@@ -219,6 +220,28 @@ def extract_questie(asset, dest):
     return dest / "Questie", dest / "QuestieDB"
 
 
+def extract_shortest_path(dest):
+    """Shortest Path Forever (dernière version publiée) : seulement Data/Zones.lua (rectangles des zones, pour les
+    tests sur les vraies cartes : tests/cartes_reelles.lua), empreinte GitHub vérifiée."""
+    rel = get_json("https://api.github.com/repos/cjber/shortest-path-forever/releases/latest")
+    asset = next((a for a in rel.get("assets", [])
+                  if re.fullmatch(r"ShortestPathForever-v[0-9.]+-forever\.zip", a.get("name", ""))), None)
+    if not asset or not str(asset.get("digest", "")).startswith("sha256:"):
+        raise RuntimeError("Shortest Path : archive ou empreinte absente")
+    data = get(asset["browser_download_url"], MAX_SMALL * 2)
+    if "sha256:" + sha256(data) != asset["digest"]:
+        raise RuntimeError("Shortest Path : empreinte SHA-256 différente de celle publiée par GitHub")
+    want = "ShortestPathForever/Data/Zones.lua"
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        info = z.getinfo(want)
+        if info.file_size > MAX_SMALL:
+            raise RuntimeError("Shortest Path : Zones.lua trop gros")
+        target = pathlib.Path(dest).resolve() / "ShortestPathForever" / "Data" / "Zones.lua"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(z.read(info))
+    return target.parent.parent, asset["name"]
+
+
 def politique_body(text):
     lines = [l for l in text.splitlines() if not l.startswith("--") and "SOURCES" not in l]
     return "\n".join(lines)
@@ -299,6 +322,7 @@ def main():
         try:
             q_version, qdb_version, asset = questie_release()
             log(f"  publié : Questie {q_version} + QuestieDB {qdb_version} ; listes d'Itinéraire d'après {politique_version()}")
+            output(questie=q_version, questiedb=qdb_version)  # (feu vert de l'installateur si les tests passent)
         except Exception as e:
             errors.append(f"Questie : {e}")
             log(f"  ERREUR : {e}")
@@ -310,6 +334,14 @@ def main():
             target = pathlib.Path(qdir) if qdir else work / "questie"
             q_src, qdb_src = extract_questie(asset, target)
             log(f"  Questie et QuestieDB décompressés dans {target}")
+        sp_dir = opts.get("--shortest-path")
+        if sp_dir:
+            try:
+                where, name = extract_shortest_path(sp_dir)
+                log(f"  Shortest Path : {name} -> {where} (cartes des tests)")
+            except Exception as e:
+                errors.append(f"Shortest Path : {e}")
+                log(f"  ERREUR : {e}")
         if questie_new and q_src:
             trial = work / "Politique.lua"
             run_tool(OUTILS / "politique_questie.py", q_src, f"--sortie={trial}")

@@ -1,6 +1,6 @@
 ITINÉRAIRE — le trajet le plus court à travers ton journal de quêtes
 ===================================================================
-(WoW Forever, version 3.4.1 du 30/11/2026 — github.com/Calgar50/itineraire-wow-forever)
+(WoW Forever, version 3.5.0 du 30/11/2026 — github.com/Calgar50/itineraire-wow-forever)
 
 Ce paquet contient :
   - Installer-Itineraire.cmd   (l'installation en un double-clic)
@@ -188,6 +188,9 @@ CE QUE FAIT ITINÉRAIRE
 - BOUTON « CIBLER » (à côté du bouton d'objet) : un clic vise le plus proche des
   monstres de ton étape (crâne) ; tout près d'un PNJ à qui parler, il vise le PNJ
   (triangle vert). Raccourci : Échap > Options > Raccourcis > Itinéraire.
+- CONTRÔLE AUTOMATIQUE : à chaque connexion et déconnexion, Itinéraire se vérifie
+  tout seul (rien d'affiché, sauf une panne) ; /iti controle auto pour couper.
+- TEMPS JUSQU'AU 40 : la fenêtre dit quand tu passes le niveau suivant et le 40.
 - COINS DE FARM : quand aucune quête ne se fait maintenant (niveau, groupe…), le
   trajet ajoute en tête un camp de monstres de ton niveau (XP de l'heure, temps
   jusqu'au niveau suivant). /iti farm = les meilleurs coins (XP), /iti farm or =
@@ -297,6 +300,7 @@ Commandes :
   /iti sacs         vider mes sacs (vendre ou jeter ce qui ne sert plus)
   /iti tri          trier mon journal (abandonner les quêtes grises ou inutiles)
   /iti controle     contrôle en jeu de tout l'addon (compte rendu à copier)
+  /iti controle auto  le contrôle de chaque session : marche / arrêt
   /iti pilote       pilote automatique : marche / arrêt
   /iti talents      plan de talents suivi et prochain point
   /iti barres       barres par posture, forme ou camouflage : ranger, annuler, voir

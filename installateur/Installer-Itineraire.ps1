@@ -47,6 +47,11 @@
       -DesactiverMajAuto    la desactive (retire la tache et la copie du script)
       -Auto                 mode de la tache planifiee : silencieux, journal dans maj.log, rien si WoW
                             est ouvert, au plus une verification toutes les 3 heures
+      -SansFeuVert          installe la derniere Questie meme sans le feu vert des tests d'Itineraire
+
+    Feu vert (installateur 6) : une NOUVELLE version de Questie ou de QuestieDB n'est installee qu'une fois que tous
+    les tests d'Itineraire sont passes avec elle (veille quotidienne sur GitHub, fichier outils/feu-vert.json du
+    depot). Sinon elle attend, et les versions en place sont gardees. Une premiere installation n'attend jamais.
 #>
 [CmdletBinding()]
 param(
@@ -57,7 +62,8 @@ param(
     [switch]$Oui,
     [switch]$ActiverMajAuto,
     [switch]$DesactiverMajAuto,
-    [switch]$Auto
+    [switch]$Auto,
+    [switch]$SansFeuVert
 )
 
 Set-StrictMode -Version 2
@@ -65,7 +71,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # sinon les telechargements sont tres lents sous PowerShell 5.1
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$InstallerVersion = 5
+$InstallerVersion = 6
 $UserAgent = 'Itineraire-Installateur'
 $ItiRepo = 'Calgar50/itineraire-wow-forever'
 $Sources = @(
@@ -203,6 +209,23 @@ function Get-LatestAsset($Source) {
         Tag = [string]$release.tag_name; Name = [string]$asset.name; Url = $url
         Size = [long]$asset.size; Sha256 = $sha
     }
+}
+
+# Feu vert des tests d'Itineraire pour Questie (installateur 6) : dernieres versions de Questie et QuestieDB avec
+# lesquelles toute la suite de tests est passee (veille quotidienne). $null si le fichier est illisible.
+function Get-FeuVert {
+    try {
+        $url = "https://raw.githubusercontent.com/$ItiRepo/main/outils/feu-vert.json"
+        $r = Invoke-WebRequest -Uri $url -UseBasicParsing -Headers @{ 'User-Agent' = $UserAgent } -TimeoutSec 60 -MaximumRedirection 0
+        if ($r.RawContentLength -gt 4096) { return $null }
+        $j = $r.Content | ConvertFrom-Json
+        $q = [string]$j.questie
+        $db = [string]$j.questiedb
+        if ($q -match '^[0-9]+(\.[0-9]+)*$' -and $db -match '^[0-9]+(\.[0-9]+)*$') {
+            return [pscustomobject]@{ Questie = $q; QuestieDB = $db }
+        }
+    } catch { }
+    return $null
 }
 
 function Save-Asset($Asset, [string]$Folder) {
@@ -647,6 +670,24 @@ try {
         if (-not $needed) {
             Say ("   {0} : deja a jour, rien a telecharger." -f ($src.Addons -join ' + '))
             continue
+        }
+        # Installateur 6 : une nouvelle Questie attend le feu vert des tests d'Itineraire (sauf 1re installation).
+        $allThere = @($items | Where-Object { -not $_.Installed }).Count -eq 0
+        if ($src.Repo -eq 'Questie/Questie' -and $allThere -and -not $SansFeuVert) {
+            $green = Get-FeuVert
+            $q = ($offered -split '\+')[0]
+            $db = if ($offered -match '\+v?([0-9][0-9.]*)$') { $Matches[1] } else { $null }
+            $hold = $null
+            if (-not $green) {
+                $hold = 'feu vert illisible pour le moment'
+            } elseif ((Compare-AddonVersion $green.Questie $q) -gt 0 -or ($db -and (Compare-AddonVersion $green.QuestieDB $db) -gt 0)) {
+                $hold = "tests verts jusqu'a Questie $($green.Questie) + QuestieDB $($green.QuestieDB)"
+            }
+            if ($hold) {
+                Say ("   Questie {0} attend le feu vert des tests d'Itineraire ({1}) : versions en place gardees." -f $offered, $hold) Yellow
+                Say '   (verification chaque matin sur GitHub ; -SansFeuVert pour l''installer quand meme)' DarkGray
+                continue
+            }
         }
         try {
             $zip = Save-Asset $asset $tempDir

@@ -1,8 +1,9 @@
 # Veille des données d'Itinéraire, chaque jour (même PC éteint).
 # Questie, Forever Routes et les données de DonCoohd ont-ils changé ? Si oui : données régénérées et vérifiées, suite
-# de tests passée (vraie base QuestieDB comprise), puis nouvelle version publiée ; la mise à jour automatique de
-# l'installateur l'installe ensuite chez chaque joueur (WoW fermé). Les tests tournent CHAQUE jour avec la dernière
-# QuestieDB publiée, même sans changement : une QuestieDB qui casserait Itinéraire ouvre un ticket.
+# de tests passée (vraie base QuestieDB et vraies cartes comprises), puis nouvelle version publiée ; la mise à jour
+# automatique de l'installateur l'installe ensuite chez chaque joueur (WoW fermé). Les tests tournent CHAQUE jour avec
+# la dernière QuestieDB publiée : verts, ils donnent le « feu vert » (outils/feu-vert.json) qui laisse l'installateur 6
+# installer cette version de Questie ; rouges, ils ouvrent un ticket et Questie reste en attente chez les joueurs.
 #
 # Sécurité : l'étape qui télécharge et exécute (sous Lua bridé) ce qui vient d'ailleurs n'a AUCUN droit d'écriture.
 # L'étape qui publie ne lance rien de venu d'ailleurs : elle recopie les fichiers autorisés, les contrôle
@@ -28,6 +29,7 @@ jobs:
     outputs:
       change: ${{ steps.veille.outputs.change }}
       version: ${{ steps.veille.outputs.version }}
+      feu: ${{ steps.feu.outputs.change }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,15 +45,24 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/maj"
-          python -I outils/veille.py --appliquer --questie="$RUNNER_TEMP/questie" --questie-toujours --resume="$RUNNER_TEMP/maj/resume.md"
+          python -I outils/veille.py --appliquer --questie="$RUNNER_TEMP/questie" --questie-toujours \
+            --shortest-path="$RUNNER_TEMP/sp" --resume="$RUNNER_TEMP/maj/resume.md"
       # Chaque jour, même sans changement : Itinéraire est rejoué avec la DERNIÈRE QuestieDB publiée (celle que la
-      # mise à jour automatique installera) ; un échec ouvre un ticket avant que ça casse en jeu.
-      - name: Tests hors jeu (dont la vraie base QuestieDB la plus récente)
+      # mise à jour automatique installera) et sur les vraies cartes ; un échec ouvre un ticket avant que ça casse en jeu.
+      - name: Tests hors jeu (vraie base QuestieDB la plus récente, vraies cartes)
         env:
           ITI_QUESTIEDB: ${{ runner.temp }}/questie/QuestieDB
+          ITI_SPDIR: ${{ runner.temp }}/sp/ShortestPathForever
         run: sh tests/run_all.sh python "$PWD/tests" "$PWD/Itineraire"
+      - name: Feu vert de l'installateur (tests verts avec cette Questie)
+        id: feu
+        if: steps.veille.outputs.questie != '' && steps.veille.outputs.questiedb != ''
+        env:
+          QUESTIE: ${{ steps.veille.outputs.questie }}
+          QUESTIEDB: ${{ steps.veille.outputs.questiedb }}
+        run: python -I outils/feu_vert.py "$QUESTIE" "$QUESTIEDB"
       - name: Fichiers de la mise à jour
-        if: steps.veille.outputs.change == 'true'
+        if: steps.veille.outputs.change == 'true' || steps.feu.outputs.change == 'true'
         env:
           VERSION: ${{ steps.veille.outputs.version }}
         run: |
@@ -59,10 +70,11 @@ jobs:
             mkdir -p "$RUNNER_TEMP/maj/$(dirname "$f")"
             cp "$f" "$RUNNER_TEMP/maj/$f"
           done
+          if [ ! -f "$RUNNER_TEMP/maj/resume.md" ]; then printf '%s\n' "Feu vert de l'installateur mis à jour." > "$RUNNER_TEMP/maj/resume.md"; fi
           printf '%s\n' "$VERSION" > "$RUNNER_TEMP/maj/version.txt"
           ls -R "$RUNNER_TEMP/maj"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.veille.outputs.change == 'true'
+        if: steps.veille.outputs.change == 'true' || steps.feu.outputs.change == 'true'
         with:
           name: maj
           path: ${{ runner.temp }}/maj
@@ -71,7 +83,7 @@ jobs:
 
   publier:
     needs: preparer
-    if: needs.preparer.outputs.change == 'true'
+    if: needs.preparer.outputs.change == 'true' || needs.preparer.outputs.feu == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -87,17 +99,23 @@ jobs:
           path: ${{ runner.temp }}/maj
       - name: Contrôle et recopie (aucun code venu d'ailleurs n'est lancé)
         run: python -I outils/verifier_maj.py "$RUNNER_TEMP/maj"
-      - name: Paquets (code du dépôt)
-        run: python -I outils/paquet.py
-      - name: Commit, étiquette, publication
+      - name: Commit, et publication s'il y a une nouvelle version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=$(sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' Itineraire/Itineraire.toc | tr -d '\r')
-          case "$V" in ""|*[!0-9.]*) echo "version invalide : $V"; exit 1 ;; esac
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Itineraire/Donnees Itineraire/Itineraire.toc outils/epingles.json CHANGELOG.md partage/paquet/_LISEZ-MOI.txt
+          if git diff --quiet HEAD -- Itineraire/Itineraire.toc; then
+            git add outils/feu-vert.json
+            git commit -m "Feu vert de l'installateur : tests verts avec la dernière Questie (veille automatique)"
+            git push origin HEAD:main
+            exit 0
+          fi
+          V=$(sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' Itineraire/Itineraire.toc | tr -d '\r')
+          case "$V" in ""|*[!0-9.]*) echo "version invalide : $V"; exit 1 ;; esac
+          python -I outils/paquet.py
+          git add Itineraire/Donnees Itineraire/Itineraire.toc outils/epingles.json outils/feu-vert.json CHANGELOG.md \
+            partage/paquet/_LISEZ-MOI.txt
           git commit -m "Itinéraire $V : données à jour (veille automatique)"
           git tag "v$V"
           git push origin HEAD:main "v$V"
@@ -120,7 +138,7 @@ jobs:
           T="Veille des données : échec"
           N=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$T\" in:title" --json number --jq 'length')
           if [ "$N" = "0" ]; then
-            gh issue create -R "$GITHUB_REPOSITORY" --title "$T" --body "La veille quotidienne a échoué : rien n'a été publié. Détails : $RUN_URL"
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$T" --body "La veille quotidienne a échoué : rien n'a été publié, et une nouvelle Questie éventuelle reste en attente chez les joueurs (pas de feu vert). Détails : $RUN_URL"
           else
             echo "ticket déjà ouvert"
           fi

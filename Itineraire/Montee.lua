@@ -168,6 +168,33 @@ local function Rate()
 	return nil
 end
 
+-- Combien de temps jusqu'au niveau suivant, et jusqu'au 40 (monture ; ensuite jusqu'au niveau maximum), au rythme
+-- du trajet actuel : { rate (XP/h), next (s), goal (niveau), toGoal (s) } ou nil si on ne sait pas encore.
+-- (Table d'XP du jeu classique, mise à l'échelle sur l'XP du niveau en cours : Forever peut la changer.)
+function Montee.ETA()
+	local rate = Rate()
+	local level = Call(UnitLevel, "player")
+	local xp, max = Call(UnitXP, "player"), Call(UnitXPMax, "player")
+	if not (rate and rate > 0 and type(level) == "number" and type(xp) == "number" and type(max) == "number" and max > 0) then
+		return nil
+	end
+	if (issecretvalue and (issecretvalue(xp) or issecretvalue(max))) then
+		return nil
+	end
+	local cap = Call(GetMaxPlayerLevel) or 60
+	if level >= cap then
+		return nil
+	end
+	local scale = max / LevelXP(level)
+	local goal = level < 40 and 40 or cap
+	local toNext = math.max(0, max - xp)
+	local toGoal = toNext
+	for l = level + 1, goal - 1 do
+		toGoal = toGoal + LevelXP(l) * scale
+	end
+	return { rate = rate, next = toNext / rate * 3600, goal = goal, toGoal = goal > level + 1 and toGoal / rate * 3600 or nil }
+end
+
 -- Rend { rows = { { zone, name, from, to, quests, xp, hours, dungeons } }, start, stop } ou nil, raison.
 function Montee.Frise()
 	local index = Montee.Index()

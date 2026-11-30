@@ -330,6 +330,11 @@ function Data.FinisherPoints(quest)
 	local points, meta = {}, { dungeons = {}, names = {}, npcs = {} }
 	local finisher = quest and quest.Finisher
 	if not finisher then
+		-- receveur inconnu de la base : là où on a rendu cette quête en jouant (un autre personnage du compte)
+		local captured = quest and Data.CapturedPoint and type(quest.Id) == "number" and Data.CapturedPoint(quest.Id, "end")
+		if captured then
+			points[1] = captured
+		end
 		return points, meta
 	end
 	for _, id in ipairs(finisher.NPC or {}) do
@@ -354,6 +359,9 @@ function Data.FinisherPoints(quest)
 				points[k].name = object.name
 			end
 		end
+	end
+	if #points == 0 and next(meta.dungeons) == nil and Data.CapturedPoint and type(quest.Id) == "number" then
+		points[1] = Data.CapturedPoint(quest.Id, "end") -- (receveur sans position dans la base)
 	end
 	return points, meta
 end
@@ -1537,10 +1545,145 @@ function Data.GearState()
 	return { low = low, avg = count > 0 and total / count or 1, free = free }
 end
 
-function Data.StarterPoints(quest)
+-------------------------------------------------------------------------------
+-- Quêtes que la base ne place pas (nouveautés de Forever) : où on les a prises et rendues, retenu en jouant.
+-- ItineraireDB.capture (pour tout le compte : tes autres personnages en profitent) ; rien n'est envoyé ailleurs.
+-------------------------------------------------------------------------------
+local CAPTURE_MAX = 400
+local offered -- la quête que montre le PNJ : { id, kind = "start" | "end", npc, name, point, at }
+
+local function CaptureStore()
+	local db = ns.db
+	if type(db) ~= "table" then
+		return nil
+	end
+	if type(db.capture) ~= "table" then
+		db.capture = {}
+	end
+	db.capture.starts = type(db.capture.starts) == "table" and db.capture.starts or {}
+	db.capture.ends = type(db.capture.ends) == "table" and db.capture.ends or {}
+	return db.capture
+end
+
+-- Identifiant du PNJ d'après son GUID (« Creature-0-…-<id>-… »), ou nil.
+local function NpcOfGuid(guid)
+	if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then
+		return nil
+	end
+	local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+	return (kind == "Creature" or kind == "Vehicle") and tonumber(id) or nil
+end
+
+-- Le PNJ montre une quête (« start » : on peut la prendre ; « end » : on la rend).
+function Data.NoteOffered(kind)
+	local id = Num(Call(GetQuestID))
+	if not id or id <= 0 then
+		offered = nil
+		return
+	end
+	local p = Geo.Player()
+	local name = Call(UnitName, "npc")
+	offered = {
+		id = id, kind = kind, npc = NpcOfGuid(Call(UnitGUID, "npc")),
+		name = type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name:sub(1, 60) or nil,
+		point = p.map and p.x and { map = p.map, x = p.x, y = p.y } or nil, at = GetTime(),
+	}
+end
+
+-- La quête vient d'être prise (« start ») ou rendue (« end ») : retenue seulement si la base ne la place pas.
+function Data.NoteDone(kind, questID)
+	local o = offered
+	if not (o and o.id == questID and o.kind == kind and o.point and GetTime() - o.at < 300) then
+		return false
+	end
+	offered = nil
+	local quest = Data.Quest(questID)
+	local known
+	if kind == "start" then
+		known = quest and #Data.StarterPoints(quest, true) > 0
+	else
+		known = quest and #(Data.FinisherPoints(quest)) > 0
+	end
+	if known then
+		return false
+	end
+	local store = CaptureStore()
+	if not store then
+		return false
+	end
+	local list = kind == "start" and store.starts or store.ends
+	list[questID] = { npc = o.npc, name = o.name, map = o.point.map, x = math.floor(o.point.x * 10000 + 0.5) / 10000,
+		y = math.floor(o.point.y * 10000 + 0.5) / 10000, at = date("%Y-%m-%d") }
+	local n, oldest, oldestAt = 0, nil, nil
+	for id, e in pairs(list) do
+		n = n + 1
+		if not oldestAt or tostring(e.at) < oldestAt then
+			oldest, oldestAt = id, tostring(e.at)
+		end
+	end
+	if n > CAPTURE_MAX and oldest then
+		list[oldest] = nil
+	end
+	return true
+end
+
+-- Point retenu pour une quête (« start » ou « end »), en point du monde, ou nil.
+function Data.CapturedPoint(questID, kind)
+	local store = ns.db and type(ns.db.capture) == "table" and ns.db.capture
+	local list = store and (kind == "start" and store.starts or store.ends)
+	local e = type(list) == "table" and list[questID]
+	if type(e) ~= "table" or not (Num(e.map) and Num(e.x) and Num(e.y)) then
+		return nil
+	end
+	local wx, wy, inst = Geo.World(e.map, e.x, e.y)
+	if not wx then
+		return nil
+	end
+	return { map = e.map, x = e.x, y = e.y, wx = wx, wy = wy, inst = inst, npc = Num(e.npc), name = e.name, hint = "capture" }
+end
+
+local captureEvents = CreateFrame("Frame")
+for _, e in ipairs({ "QUEST_DETAIL", "QUEST_COMPLETE", "QUEST_ACCEPTED", "QUEST_TURNED_IN" }) do
+	pcall(captureEvents.RegisterEvent, captureEvents, e)
+end
+captureEvents:SetScript("OnEvent", function(_, event, a, b)
+	if not (ns.ready and M) then
+		return
+	end
+	local ok, err = pcall(function()
+		if event == "QUEST_DETAIL" then
+			Data.NoteOffered("start")
+		elseif event == "QUEST_COMPLETE" then
+			Data.NoteOffered("end")
+		elseif event == "QUEST_ACCEPTED" then
+			-- (selon la version du jeu : l'identifiant seul, ou la ligne du journal puis l'identifiant)
+			local id = Num(b) or Num(a)
+			if id and offered and offered.id ~= id and Num(a) == offered.id then
+				id = Num(a)
+			end
+			if id then
+				Data.NoteDone("start", id)
+			end
+		elseif event == "QUEST_TURNED_IN" then
+			local id = Num(a)
+			if id then
+				Data.NoteDone("end", id)
+			end
+		end
+	end)
+	if not ok and ns.OnError then
+		ns.OnError("quêtes retenues : " .. tostring(err))
+	end
+end)
+
+function Data.StarterPoints(quest, noCapture)
 	local points, meta = {}, { dungeons = {}, names = {} }
 	local starts = quest and quest.Starts
 	if not starts then
+		local captured = not noCapture and quest and Num(quest.Id) and Data.CapturedPoint(quest.Id, "start")
+		if captured then
+			points[1] = captured
+		end
 		return points
 	end
 	for _, id in ipairs(starts.NPC or {}) do
@@ -1563,6 +1706,10 @@ function Data.StarterPoints(quest)
 				points[k].name = object.name
 			end
 		end
+	end
+	if #points == 0 and not noCapture and Num(quest.Id) then
+		-- donneur sans position dans la base : là où on l'a vu en jouant
+		points[1] = Data.CapturedPoint(quest.Id, "start")
 	end
 	return points
 end
