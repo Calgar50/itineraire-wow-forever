@@ -1131,6 +1131,13 @@ end
 local learning -- Classic : { tab, key, rank, at, name, step } ; Forever : { configID, at, names }
 local ourStaged -- Forever : des rangs préparés par nous et pas encore appliqués
 local waitStill, waitAccepted -- un point à mettre dès que tu ne bouges plus (Forever : l'incantation demande l'immobilité)
+local watcher -- (cadre qui surveille l'immobilité : affiché seulement pendant l'attente, voir plus bas)
+local function WaitStill()
+	waitStill = true
+	if watcher then
+		watcher:Show()
+	end
+end
 
 local function Moving()
 	local speed = Num(Call(GetUnitSpeed, "player")) or 0
@@ -1245,7 +1252,8 @@ function Auto.OnTraitsCommitted(configID, failed)
 	if failed then
 		Call(C_Traits.RollbackConfig, l.configID)
 		ourStaged = nil
-		waitStill, waitAccepted = true, true
+		WaitStill()
+		waitAccepted = true
 		Note("talents pas appliqués (incantation interrompue) : nouvel essai quand tu ne bouges plus")
 		ns.Print("talents : pas appris (tu as bougé ou été attaqué ?). Je réessaie dès que tu es immobile.")
 	end
@@ -1262,7 +1270,7 @@ local function Learn(why)
 	end
 	if nextT.mode == "traits" then
 		if Moving() then
-			waitStill = true -- (l'incantation serait interrompue : dès que tu t'arrêtes)
+			WaitStill() -- (l'incantation serait interrompue : dès que tu t'arrêtes)
 			return false
 		end
 		return LearnTraits(why)
@@ -1323,13 +1331,20 @@ function Auto.CheckTalents(reason)
 	})
 end
 
--- Attente d'immobilité (Forever) : un coup d'œil toutes les demi-secondes, seulement quand il y a un point en attente.
+-- Attente d'immobilité (Forever) : un coup d'œil toutes les demi-secondes, seulement quand il y a un point en attente
+-- (le cadre est caché le reste du temps : rien ne tourne à chaque image pour rien).
 local stillSince
-local watcher = CreateFrame("Frame")
+watcher = CreateFrame("Frame")
+watcher:Hide()
 local acc = 0
-watcher:SetScript("OnUpdate", function(_, elapsed)
+watcher:SetScript("OnUpdate", function(self, elapsed)
+	if not waitStill then
+		acc = 0
+		self:Hide()
+		return
+	end
 	acc = acc + (elapsed or 0)
-	if acc < 0.5 or not waitStill then
+	if acc < 0.5 then
 		return
 	end
 	acc = 0

@@ -487,3 +487,28 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     (niveau médian des élites). Même règle pour la liste vivante de Questie et pour le moteur interne.
   - Effet sur la vraie base : 546 niveau 24 (avant 35), 515 yeux niveau 30 (avant 32), 547 toujours élites 29.
   - Test `moteur_vrai_test.lua` : ces trois cas.
+- v3.4.0 (30/11/2026) : « renforce Itinéraire avec ce que tu trouves ». Relevé des addons de guidage Forever du 30/11
+  (Forever Quest Routes, RouteWarden, Forever Leveling Guide, OpenXP, ForeverWisp) : repris ce qui manquait le plus.
+  - Bouton « Cibler » (`Cible.lua`, nouveau fichier ; idée et macro de Forever Routes, GPL-3.0-or-later) : bouton
+    sécurisé `ItineraireTargetButton` (raccourci `CLICK ItineraireTargetButton:LeftButton`), macro changée hors combat
+    seulement : `/cleartarget`, `/targetexact [noexists] <nom>` + `/cleartarget [dead]` par monstre (4 au plus, noms
+    nettoyés : une ligne, pas de « / » en tête), `/stopmacro [noexists]`, `/tm 8` (crâne). Étape « Prendre », « Rendre »
+    ou service avec PNJ : seulement à moins de 100 m, `/tm 4` (triangle vert). Monstres = `meta.mobs` (nouveau dans
+    `Data.ObjectivePoints` : PNJ cibles des objectifs « tuer » / « objet », hostiles de la liste vivante de Questie).
+    Réglages : `pilote.targetButton`, `pilote.targetMark` (`/iti cible`, `/iti cible marques`, onglet Pilote).
+  - Coins de farm (`Farm.lua`, nouveau ; `Donnees/Camps.lua` produit par `outils/camps.py` depuis Forever Routes 0.4.4,
+    fichier CurseForge 9921093 épinglé + SHA-256 : 274 camps, réapparitions / pièces / butins de VMaNGOS, valeur
+    marchande des objets). Classement repris de son `Core/Grind.lua` : score = (1800 s − trajet) / 3600 × rendement ;
+    rendement XP = monstres par minute (ton rythme `rates.monster`, au plus ce que les réapparitions permettent) × XP
+    classique (niveau gris, différence zéro) ; or = pièces + chance × nombre × prix (Auctionator s'il est là, sinon
+    marchand). Camps amicaux et zones trop hautes écartés, même continent seulement.
+  - Trajet : 4e passe, besoin `kind = "farm"` quand aucune étape hors service n'a un palier < 1 (tout attend un niveau
+    ou un groupe) et pas de région suivante ; aussi quand le trajet est vide. Palier « maintenant », pas « libre » face
+    aux étapes « plus tard » (il passe devant). `/iti farm [or] [1-3]` impose un coin (palier −0,5) ; `/iti farm stop`,
+    `/iti farm auto` (réglage `includeFarm`, onglet Trajet). Le coin du calcul précédent reste s'il vaut ≥ 1/1,2 du
+    meilleur. Shortest Path reçoit un rayon de 60.
+  - `Autonomie.lua` : le cadre qui attend l'immobilité pour les talents est caché hors attente (il tournait à chaque
+    image ; le faux WoW des tests le faisait tourner 200 000 fois par minuterie : suite de tests bien plus rapide).
+  - `/iti controle` : « Bouton « Cibler » » et « Coins de farm » ; `/iti rapport` : lignes « Bouton Cibler » et « Farm ».
+  - Test : `farm_test.lua` (XP classique, coin en tête quand tout est trop dur, disparition quand une quête se fait,
+    macro de l'objectif puis du PNJ tout près, rien en combat, `/iti farm 2`, `stop`, `auto`, rapport).

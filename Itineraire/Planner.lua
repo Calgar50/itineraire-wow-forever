@@ -69,6 +69,7 @@ Planner.NEXT_XP, Planner.GrayLevel, Planner.KillXP = NEXT_XP, GrayLevel, KillXP
 -- Région suivante (journal presque fini) : après le journal, avant l'auberge.
 local TIER_NEXT, TIER_INN, TIER_AFTER = 0.55, 0.6, 0.75
 Planner.TIER_NEXT, Planner.TIER_INN, Planner.TIER_AFTER = TIER_NEXT, TIER_INN, TIER_AFTER
+Planner.TIER_FOCUS, Planner.TIER_NOW, Planner.TIER_LATER = TIER_FOCUS, TIER_NOW, TIER_LATER
 
 local function Phase(q)
 	if q.candidate and q.chainOf then
@@ -415,7 +416,7 @@ function Planner.Tasks(opts, plan, yield)
 					if #points > 0 then
 						mine[#mine + 1] = {
 							kind = "obj", q = q, index = i, objective = o,
-							clusters = Data.Clusters(points), names = meta.names, mobLevel = meta.level,
+							clusters = Data.Clusters(points), names = meta.names, mobs = meta.mobs, mobLevel = meta.level,
 							elite = meta.eliteLevel,
 						}
 					elseif next(meta.dungeons) then
@@ -915,8 +916,9 @@ local function Precedence(stops, region)
 	for i, a in ipairs(stops) do
 		for j, b in ipairs(stops) do
 			-- (l'auberge de fin de soirée et la région suivante restent avant ce qui est trop dur pour l'instant)
+			-- (le coin de farm aussi : il remplace ce qui ne se fait pas encore, il passe donc avant)
 			local free = a.promoted or a.candidate or (a.kind == "service" and not a.service.urgent
-				and a.service.kind ~= "inn" and a.service.kind ~= "region")
+				and a.service.kind ~= "inn" and a.service.kind ~= "region" and a.service.kind ~= "farm")
 			if a.tier < b.tier and not (free and b.tier == TIER_LATER) then
 				before[#before + 1] = { i, j, true }
 			end
@@ -1802,6 +1804,28 @@ local function ServiceStop(need)
 	return s
 end
 
+-- Coin de farm (Farm.lua) : quand plus rien ne se fait maintenant, ou choisi par le joueur (/iti farm).
+local function FarmNeed(opts, plan, stops, order, yield)
+	local Farm = ns.Farm
+	if not (Farm and Farm.Need) or not (opts.farmPick or opts.includeFarm ~= false) then
+		return nil
+	end
+	local need = Farm.Need(opts, plan, stops, order, yield)
+	if type(need) ~= "table" or (opts.skipped or {})["S:" .. tostring(need.key)] then
+		return nil
+	end
+	return need
+end
+
+local function HasFarm(stops)
+	for _, s in ipairs(stops) do
+		if s.kind == "service" and s.service and s.service.kind == "farm" then
+			return true
+		end
+	end
+	return false
+end
+
 local function CandidatePickup(c)
 	local s = NewStop("pickup", c.start, "c" .. c.q.id)
 	s.npc = c.start.npc
@@ -1962,6 +1986,18 @@ function Planner.Build(opts, yield)
 	end
 	yield()
 	local stops, order, C, cost, used = Route(opts, plan, objTasks, turnins, dungeonTasks, yield)
+	if #stops == 0 and not opts.groupMode and not opts.turninOnly then
+		-- Rien du tout à faire (journal vide, aucune quête à prendre à portée) : un coin où farmer.
+		-- (Optional : une erreur ne casse pas le calcul, et le temps d'image est respecté)
+		local okFarm, farm = Optional(plan, "coin de farm", function()
+			return FarmNeed(opts, plan, stops, order, yield)
+		end)
+		if okFarm and farm then
+			local u
+			stops, order, C, cost, u = Route(opts, plan, objTasks, turnins, dungeonTasks, yield, { stops = { ServiceStop(farm) } })
+			used = used + (u or 0)
+		end
+	end
 	if #stops == 0 then
 		return plan
 	end
@@ -2113,6 +2149,13 @@ function Planner.Build(opts, yield)
 				region.tier = TIER_NEXT
 				list[#list + 1] = region
 			end
+			-- Plus aucune quête faisable maintenant (et pas de région suivante) : un coin où farmer ; ou celui que
+			-- le joueur a choisi (/iti farm).
+			local farm = (opts.farmPick or not (type(region) == "table" and list[1] == region))
+				and not HasFarm(stops) and FarmNeed(opts, plan, stops, order, yield)
+			if farm then
+				table.insert(list, 1, farm)
+			end
 			local mines = Montee and opts.includeMining ~= false and Montee.MineNeeds(opts, plan, stops, order, C, yield)
 			for _, m in ipairs(type(mines) == "table" and mines or {}) do
 				if not (opts.skipped or {})["S:" .. m.key] then
@@ -2212,7 +2255,7 @@ function Planner.Build(opts, yield)
 		elseif s.promoted then
 			plan.promotedCount = plan.promotedCount + 1
 		end
-		if s.kind == "service" and s.service.kind ~= "mine" and s.service.kind ~= "inn" then
+		if s.kind == "service" and s.service.kind ~= "mine" and s.service.kind ~= "inn" and s.service.kind ~= "farm" then
 			plan.errands = plan.errands or {}
 			plan.errands[#plan.errands + 1] = s.service
 		end

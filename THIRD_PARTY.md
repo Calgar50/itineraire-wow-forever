@@ -14,6 +14,7 @@ tables change, voir `outils/donnees.py` : commits épinglés, empreintes SHA-256
 | `Donnees/Recettes.lua` | recettes de métiers | [Guildon Crafts](https://github.com/WoW-Forever-Addons/guildon-crafts) : CMaNGOS classic-db, ForeverDB.net, All The Things | GPL v3 (+ MIT) |
 | `Donnees/PNJ.lua` | vendeurs, entraîneurs, rares et leurs positions | [Finddon](https://github.com/WoW-Forever-Addons/finddon) : CMaNGOS classic-db, ForeverDB.net, All The Things | GPL v3 (+ MIT) |
 | `Donnees/Marchandises.lua` | ce que vendent les vendeurs | Finddon : CMaNGOS classic-db, ForeverDB.net | GPL v3 |
+| `Donnees/Camps.lua` | camps de monstres où farmer, réapparitions, pièces et butins, valeur des objets | [Forever Routes](https://www.curseforge.com/wow/addons/forever-quest-routes) 0.4.4 (Joe Brenan ; `outils/camps.py`, fichier épinglé + SHA-256) : base QuestieDB de Forever, [VMaNGOS](https://github.com/vmangos/core) | GPL-3.0-or-later (+ GPL-2.0-or-later) |
 
 - **CMaNGOS classic-db** (https://github.com/cmangos/classic-db), Copyright (C) le projet CMaNGOS et ses
   contributeurs, GNU GPL v3.
@@ -28,6 +29,12 @@ tables change, voir `outils/donnees.py` : commits épinglés, empreintes SHA-256
   `outils/politique_questie.py` (version de Questie et SHA-256 des fichiers lus en tête du fichier) : quêtes jamais
   proposées (`QuestieQuestBlacklist`, quêtes d'événements saisonniers) et étiquettes corrigées
   (`questTagInfoCorrections`).
+- **Forever Routes** (Joe Brenan, https://www.curseforge.com/wow/addons/forever-quest-routes), GNU GPL v3 ou plus
+  récente : `Donnees/Camps.lua` reprend ses fichiers `Guides/Grind.lua` et `Guides/Farm.lua` sans changer leur contenu
+  (seule la table qui les reçoit change) ; le classement des coins de farm (`Farm.lua`) est adapté de son
+  `Core/Grind.lua` et `Core/Prices.lua`, et le bouton « Cibler » (`Cible.lua`) de son `UI/TargetButton.lua`. Ses
+  chances de butin, pièces et temps de réapparition viennent de **VMaNGOS** (https://github.com/vmangos/core, GNU GPL
+  v2 ou plus récente).
 - Itinéraire lit aussi en jeu, sans rien copier, l'addon **Questie** (s'il est là : réglages automatiques, quête
   suivie, moteur de secours) et **Shortest Path Forever** quand ils sont installés.
 - Les **plans de talents** (`Autonomie.lua`) sont écrits pour Itinéraire ; les arbres de talents de Forever (noms,

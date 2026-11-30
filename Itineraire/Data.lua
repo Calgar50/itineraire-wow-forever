@@ -247,6 +247,9 @@ local function SpawnsOfNpc(id, points, meta)
 		AddSpawns(npc.spawns, points, meta)
 		meta.names[#meta.names + 1] = npc.name
 		NoteSource(meta, npc) -- cibles d'objectif (à tuer, ou qui font tomber l'objet)
+		if meta.mobs and type(npc.name) == "string" then
+			meta.mobs[#meta.mobs + 1] = npc.name -- (bouton « Cibler »)
+		end
 	end
 end
 
@@ -298,7 +301,7 @@ end
 
 -- Points où faire l'objectif `index` de la quête Questie `quest`.
 function Data.ObjectivePoints(quest, index)
-	local points, meta = {}, { dungeons = {}, names = {} }
+	local points, meta = {}, { dungeons = {}, names = {}, mobs = {} }
 	local live = quest and quest.Objectives and quest.Objectives[index]
 	if live and type(live.spawnList) == "table" and next(live.spawnList) then
 		for _, entry in pairs(live.spawnList) do
@@ -308,6 +311,9 @@ function Data.ObjectivePoints(quest, index)
 			end
 			if entry.Hostile and entry.Id and not entry.ItemId then
 				NoteSource(meta, Call(M.DB.GetNPC, M.DB, entry.Id), entry.Spawns)
+			end
+			if entry.Hostile and type(entry.Name) == "string" then
+				meta.mobs[#meta.mobs + 1] = entry.Name
 			end
 		end
 	elseif live and live.Coordinates then
@@ -998,6 +1004,11 @@ local function Places(entity, id, limit)
 		p.name = entity.name
 	end
 	return points, entity, meta
+end
+
+-- Le PNJ de la base de quêtes (nom dans la langue du jeu, niveaux, rang, apparitions), ou nil.
+function Data.Npc(id)
+	return M and type(id) == "number" and Call(M.DB.GetNPC, M.DB, id) or nil
 end
 
 -- Où trouver un PNJ : ses positions (hors donjon), le PNJ lui-même, et meta.dungeons = { [areaId] = true }

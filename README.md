@@ -51,6 +51,14 @@ Il ne suit pas un guide figé : le trajet se recalcule à chaque quête prise, r
   clics), elles sont abandonnées, puis le journal est relu pour vérifier. Gardées d'office : la quête suivie, les
   quêtes de classe ou de métier, celles dont la récompense t'améliore, celles qui mènent à une suite de ton niveau.
   Une quête grise terminée est proposée sans être cochée (la rendre rapporte encore un peu).
+- **Bouton « Cibler »** (à côté du bouton d'objet ; raccourci possible) : un clic vise le plus proche des monstres de
+  ton étape et lui met un crâne ; à une étape « Prendre » ou « Rendre », quand tu es tout près, il vise le PNJ (triangle
+  vert). C'est toujours toi qui cliques. `/iti cible` pour le masquer, `/iti cible marques` pour viser sans marquer.
+- **Coins de farm** : quand aucune quête ne se fait maintenant (il te manque un niveau, un groupe…), le trajet ajoute
+  en tête un camp de monstres de ton niveau, près de toi, avec l'XP de l'heure à ton rythme et le temps jusqu'au niveau
+  suivant ; tes quêtes reviennent en tête dès qu'elles se font. `/iti farm` : les 3 meilleurs coins pour l'XP,
+  `/iti farm or` : pour l'or ; `/iti farm 2` en met un en tête, `/iti farm stop` l'enlève. Camps repris de Forever
+  Routes (GPL).
 - **Vider mes sacs** (`/iti sacs`, sur ta demande seulement) : ce qui ne te sert pas ou plus, avec la raison.
   Coché d'office : le gris, l'équipement lié moins bon que le tien ou que ta classe ne porte pas. À toi de voir pour
   le reste : équipement pas encore lié (hôtel des ventes ?), équipement d'un autre rôle, consommables de bas niveau,
@@ -170,6 +178,8 @@ suffit pour qu'elle le laisse tranquille).
 | `/iti` | afficher ou cacher la fenêtre |
 | `/iti soiree [1h30 \| 45 \| 23h \| stop]` | ma soirée : le temps que tu as (ou jusqu'à quelle heure), puis une auberge |
 | `/iti montee` | ma montée : la frise jusqu'au niveau 60 (`/iti minage` : minage et forge) |
+| `/iti farm [or] [1-3 \| stop \| auto]` | les meilleurs coins de farm (XP, ou or) ; en mettre un en tête du trajet |
+| `/iti cible [marques]` | bouton « Cibler » : afficher / masquer (ou viser sans marquer) |
 | `/iti sacs` | vider mes sacs : vendre ou jeter ce qui ne sert plus (tu coches, tu confirmes) |
 | `/iti tri` | trier mon journal : abandonner les quêtes grises ou inutiles (tu coches, tu confirmes) |
 | `/iti controle` | contrôle en jeu de tout l'addon, compte rendu à copier |

@@ -66,6 +66,15 @@ if not ns.Moteur then
 	ns.moteurMissing = true
 	ns.Moteur = Shell()
 end
+-- Farm.lua, Cible.lua (et Donnees/Camps.lua) : nouveaux en 3.4.0 (coins de farm, bouton « Cibler »).
+if not ns.Farm then
+	ns.farmMissing = true
+	ns.Farm = Shell()
+end
+if not ns.Cible then
+	ns.cibleMissing = true
+	ns.Cible = Shell()
+end
 
 -- Dépôt public d'Itinéraire (paquet, installateur, nouveautés).
 ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
@@ -73,6 +82,11 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 5
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.4.0"] = {
+		"BOUTON « CIBLER » (à côté du bouton d'objet ; raccourci : Échap > Options > Raccourcis > Itinéraire) : un clic vise le plus proche des monstres de ton étape et lui met un crâne ; à une étape « Prendre » ou « Rendre », quand tu es tout près, il vise le PNJ et lui met un triangle vert. Fini de chercher le bon monstre ou le donneur dans la foule. MAJ + glisser pour le déplacer ; /iti reglages > Pilote pour le couper.",
+		"PLUS JAMAIS « RIEN À FAIRE » : quand aucune quête ne se fait maintenant (il te manque un niveau, un groupe…), le trajet ajoute en tête un COIN DE FARM de ton niveau, près de toi, avec l'XP de l'heure à ton rythme et le temps jusqu'au niveau suivant. Tes quêtes reviennent en tête dès qu'elles se font. /iti farm : les 3 meilleurs coins (XP) ; /iti farm or : les meilleurs pour l'or (monture !) ; /iti farm 2 pour en mettre un en tête ; /iti farm stop. Camps repris de Forever Routes (libre, GPL).",
+		"Plus léger : une surveillance qui tournait à chaque image pour rien (talents en attente d'immobilité) ne tourne plus que quand il y a un talent à mettre.",
+	},
 	["3.3.4"] = {
 		"QUÊTES REPOUSSÉES À TORT : la difficulté d'un objectif est maintenant le niveau TYPIQUE de ses monstres, pas celui du plus fort. Avant, un seul PNJ rare ou introuvable (niveau 35 pour « Souvenirs de morts », une quête de niveau 25) envoyait toute la quête en fin de trajet, et Itinéraire te faisait quitter la zone où tu étais. Les objectifs gardés par des élites (Dun Garok, par exemple) restent « à plusieurs ».",
 	},
@@ -675,6 +689,16 @@ local function PreviousMines()
 	return keys
 end
 
+-- Coin de farm du calcul précédent (il reste au trajet tant qu'il vaut à peu près le meilleur).
+local function PreviousFarm()
+	for _, s in ipairs(ns.plan and ns.plan.order or {}) do
+		if s.kind == "service" and s.service and s.service.kind == "farm" then
+			return s.service.key
+		end
+	end
+	return nil
+end
+
 -- Objets à vendre choisis dans « Vider mes sacs » (le trajet ajoute un marchand).
 local function PendingSales()
 	local ok, n = pcall(function()
@@ -712,6 +736,9 @@ local function Options()
 		bagGiveUp = BagGiveUp(),
 		mineRest = ns.session.mineRest,
 		prevMines = PreviousMines(),
+		includeFarm = ns.db.includeFarm ~= false,
+		farmPick = ns.session.farmPick,
+		prevFarm = PreviousFarm(),
 		soiree = ns.SoireeOptions(),
 		prevSoiree = ns.plan and ns.plan.soireeIds or nil,
 		serviceDoneAt = ns.session.serviceDoneAt,
@@ -809,6 +836,7 @@ function ns.ShowPlan(plan)
 		OnError("fenêtre : " .. tostring(err))
 	end
 	pcall(ns.Pilote.OnPlan) -- (bouton de l'objet de quête de l'étape)
+	pcall(ns.Cible.Update) -- (bouton « Cibler » : monstres ou PNJ de l'étape)
 end
 
 -- Trajet reçu du guide du groupe.
@@ -1001,6 +1029,59 @@ function ns.SkipStop(key)
 		ns.session.pinned = nil
 	end
 	ns.RequestPlan("skip", 0)
+end
+
+-------------------------------------------------------------------------------
+-- /iti farm : les meilleurs coins de farm (XP ou or), en mettre un en tête du trajet
+-------------------------------------------------------------------------------
+function ns.FarmCommand(arg)
+	if ns.farmMissing then
+		ns.Print("les coins de farm arrivent avec de nouveaux fichiers : quitte et relance complètement WoW.")
+		return
+	end
+	arg = (arg or ""):lower()
+	if arg == "stop" or arg == "non" or arg == "fin" then
+		ns.session.farmPick = nil
+		ns.Print("farm : plus de coin imposé (le trajet en propose encore un quand aucune quête ne se fait ; /iti farm auto pour couper).")
+		ns.RequestPlan("farm", 0)
+		return
+	elseif arg == "auto" then
+		ns.db.includeFarm = ns.db.includeFarm == false
+		ns.Print("farm automatique (quand aucune quête ne se fait maintenant) : "
+			.. (ns.db.includeFarm ~= false and "|cff00ff00oui|r" or "|cffff9933non|r") .. ".")
+		ns.RequestPlan("farm", 0)
+		return
+	end
+	local mode = arg:find("^or") and "or" or "xp"
+	local pick = tonumber(arg:match("(%d+)"))
+	if (ns.Farm.Count() or 0) == 0 then
+		ns.Print("farm : données des camps absentes (Donnees/Camps.lua) : réinstalle Itinéraire, puis relance complètement WoW.")
+		return
+	end
+	local lines, list = ns.Farm.Lines(mode)
+	if pick then
+		local e = list[pick]
+		if not e then
+			ns.Print("farm : pas de coin n° " .. pick .. " (tape /iti farm" .. (mode == "or" and " or" or "") .. " pour la liste).")
+			return
+		end
+		ns.session.farmPick = { mode = mode, key = e.key }
+		ns.session.skipped["S:" .. e.key] = nil
+		ns.Print("farm : |cff00ff00" .. tostring(lines[pick]):gsub("^%d+%. ", "") .. "|r en tête du trajet (/iti farm stop pour arrêter).")
+		ns.RequestPlan("farm", 0)
+		return
+	end
+	if #lines == 0 then
+		ns.Print("farm : aucun coin de ton niveau sur ce continent.")
+		return
+	end
+	ns.Print(mode == "or" and "les meilleurs coins pour l'OR (ton niveau ou en dessous, prix des marchands sauf avec Auctionator) :"
+		or "les meilleurs coins pour l'XP (ton niveau, à ton rythme, trajet compris) :")
+	for _, line in ipairs(lines) do
+		ns.Print("  " .. line)
+	end
+	ns.Print("/iti farm" .. (mode == "or" and " or" or "") .. " 1 (2, 3) : le mettre en tête du trajet · "
+		.. (mode == "or" and "/iti farm : pour l'XP" or "/iti farm or : pour l'or") .. " · /iti farm stop")
 end
 
 function ns.ResetChoices()
@@ -1315,7 +1396,7 @@ function ns.CheckVersions()
 	if ns.gearMissing then
 		ns.Print("nouveaux fichiers dans cette version : |cffffff00quitte et relance complètement WoW|r pour avoir l'équipement.")
 	elseif ns.djMissing or ns.autoMissing or ns.monteeMissing or ns.monteeUIMissing or ns.controleMissing or ns.triMissing or ns.sacsMissing
-		or ns.moteurMissing then
+		or ns.moteurMissing or ns.farmMissing or ns.cibleMissing then
 		ns.Print("nouveau fichier dans cette version : |cffffff00quitte et relance complètement WoW|r (un /reload ne suffit pas).")
 	end
 end
@@ -1353,6 +1434,10 @@ local function WaitForQuestie()
 			local okP, errP = pcall(ns.Pilote.Init)
 			if not okP then
 				OnError("pilote : " .. tostring(errP))
+			end
+			local okC, errC = pcall(ns.Cible.Init)
+			if not okC then
+				OnError("bouton Cibler : " .. tostring(errC))
 			end
 			-- Recherche des améliorations d'équipement : après le 1er calcul du trajet (rien ne presse).
 			C_Timer.After(25, function()
@@ -1711,6 +1796,12 @@ function ns.ReportText()
 	if okPilote and piloteLine then
 		Add(piloteLine)
 	end
+	local okCible, cibleLine = pcall(ns.Cible.ReportLine)
+	Add(okCible and cibleLine or ("Bouton Cibler : " .. (ns.cibleMissing and "Cible.lua absent (relancer WoW)" or tostring(cibleLine))))
+	local pick = ns.session.farmPick
+	Add("Farm : " .. (ns.farmMissing and "Farm.lua absent (relancer WoW)" or (tostring(ns.Farm.Count() or 0) .. " camps"
+		.. " · auto " .. (ns.db.includeFarm ~= false and "oui" or "non")
+		.. " · imposé " .. (pick and (tostring(pick.mode) .. " " .. tostring(pick.key)) or "aucun"))))
 	local okAuto, autoLine = pcall(ns.Auto.ReportLine)
 	Add(okAuto and autoLine and ("Autonomie : " .. autoLine) or ("Autonomie : " .. (ns.autoMissing and "fichier absent (relancer WoW)" or tostring(autoLine))))
 	local okGear, gearLine = pcall(ns.Gear.ReportLine)
@@ -1986,6 +2077,24 @@ SlashCmdList.ITINERAIRE = function(msg)
 			ns.Print("moteur utilisé : " .. tostring(ns.Data.Engine() or "aucun") .. " · " .. tostring(ok and state or "?")
 				.. " · /iti moteur interne | questie")
 		end
+	elseif msg == "farm" or msg:match("^farm ") or msg == "grind" then
+		ns.FarmCommand(msg:match("^farm%s+(.+)$") or "")
+	elseif msg == "cible" or msg == "cibler" or msg:match("^cibler? ") then
+		if ns.cibleMissing then
+			ns.Print("le bouton « Cibler » arrive avec un nouveau fichier : quitte et relance complètement WoW.")
+		else
+			local cfg = ns.Pilote.Config()
+			local arg = msg:match("^cibler?%s+(%S+)")
+			if arg == "marques" or arg == "marque" then
+				cfg.targetMark = cfg.targetMark == false
+				ns.Print("bouton « Cibler » : marques (crâne, triangle) " .. (cfg.targetMark ~= false and "|cff00ff00mises|r" or "|cffff9933plus mises|r") .. ".")
+			else
+				cfg.targetButton = cfg.targetButton == false
+				ns.Print("bouton « Cibler » " .. (cfg.targetButton ~= false and "|cff00ff00affiché|r" or "|cffff9933masqué|r")
+					.. " (/iti cible marques : avec ou sans crâne).")
+			end
+			pcall(ns.Cible.Update)
+		end
 	elseif msg == "tri" or msg == "trier" or msg == "menage" or msg == "ménage" or msg == "nettoyer" then
 		if ns.triMissing then
 			ns.Print("le tri arrive avec un nouveau fichier : quitte et relance complètement WoW.")
@@ -2017,7 +2126,7 @@ SlashCmdList.ITINERAIRE = function(msg)
 			end
 		end
 	else
-		ns.Print("/iti (fenêtre) · /iti soiree [1h30 | 23h | stop] · /iti montee (frise jusqu'au 60) · /iti minage · /iti tri (ménage du journal) · /iti sacs (vider les sacs) · /iti controle · /iti moteur · /iti pilote · /iti talents · /iti barres · /iti equipement · /iti dj [donjon] · /iti reglages · /iti assistant · /iti rapport · /iti bandeau · /iti r (recalculer) · /iti rendus · /iti reset · /iti rythme · /iti groupe · /iti donjons · /iti etat · /iti version · /iti stop · /iti debug")
+		ns.Print("/iti (fenêtre) · /iti soiree [1h30 | 23h | stop] · /iti farm [or | 1-3 | stop | auto] · /iti cible · /iti montee (frise jusqu'au 60) · /iti minage · /iti tri (ménage du journal) · /iti sacs (vider les sacs) · /iti controle · /iti moteur · /iti pilote · /iti talents · /iti barres · /iti equipement · /iti dj [donjon] · /iti reglages · /iti assistant · /iti rapport · /iti bandeau · /iti r (recalculer) · /iti rendus · /iti reset · /iti rythme · /iti groupe · /iti donjons · /iti etat · /iti version · /iti stop · /iti debug")
 	end
 end
 
@@ -2033,6 +2142,7 @@ BINDING_NAME_ITINERAIRE_TURNINS = "Route des rendus (quêtes terminées)"
 BINDING_NAME_ITINERAIRE_PILOTE = "Pilote automatique : marche / arrêt"
 BINDING_NAME_ITINERAIRE_DJ = "Journal des donjons (DungeonJournal)"
 _G["BINDING_NAME_CLICK ItineraireItemButton:LeftButton"] = "Utiliser l'objet de quête (pilote)"
+_G["BINDING_NAME_CLICK ItineraireTargetButton:LeftButton"] = "Cibler le monstre (ou le PNJ) de l'étape"
 
 function Itineraire_Pilote()
 	if not ns.piloteMissing then

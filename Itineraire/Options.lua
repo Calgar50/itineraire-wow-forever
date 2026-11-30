@@ -377,8 +377,11 @@ local function BuildRoutePage(page)
 		"L'étape disparaît dès que tu ouvres la fenêtre du maître.", "includeTrainer", true, 16, -120)
 	PlanCheck(page, "Conseils pierre de foyer", "À quelle étape la prendre, et où la lier si une autre auberge t'irait mieux.",
 		"useHearth", true, 16, -144)
+	PlanCheck(page, "Un coin de farm quand aucune quête ne se fait maintenant",
+		"Il te manque un niveau, un groupe… : un camp de monstres de ton niveau, près de toi, en tête du trajet (l'XP de l'heure à ton rythme). /iti farm : les meilleurs coins (XP ou or).",
+		"includeFarm", true, 16, -168)
 
-	Header(page, "À plusieurs et affichage", -176)
+	Header(page, "À plusieurs et affichage", -200)
 	CheckFn(page, "Partage de groupe (2 à 5 joueurs)",
 		"Chaque joueur l'active : le chef de groupe calcule UN trajet avec les quêtes de tout le monde.", function()
 			return ns.db.groupShare == true
@@ -386,18 +389,18 @@ local function BuildRoutePage(page)
 			if v ~= (ns.db.groupShare == true) then
 				ns.Group.SetEnabled(v)
 			end
-		end, 16, -194)
+		end, 16, -218)
 	Check(page, "Bandeau « prochaine étape » près de la flèche",
 		"En gros : ce qu'il y a à faire maintenant, le temps qu'il reste et l'étape d'après. Clic : afficher / masquer la fenêtre ; glisser : le déplacer.",
-		"banner", 16, -218)
-	Slider(page, "Taille du bandeau", "bannerScale", 0.6, 1.6, 0.05, 20, -246, Percent)
+		"banner", 16, -242)
+	Slider(page, "Taille du bandeau", "bannerScale", 0.6, 1.6, 0.05, 20, -270, Percent)
 	local place = Button(page, "Replacer le bandeau", 150, function()
 		ns.UI.ResetBannerPosition()
 	end)
-	place:SetPoint("TOPLEFT", 226, -258)
+	place:SetPoint("TOPLEFT", 226, -282)
 
-	Header(page, "Ton rythme (appris en jouant)", -296)
-	LiveText(page, -314, function()
+	Header(page, "Ton rythme (appris en jouant)", -320)
+	LiveText(page, -338, function()
 		return (ns.PaceText() or "Pas encore de mesure : il apprend en jouant (temps par monstre, par objet, déplacements par zone).")
 			.. "\nLes temps affichés sont des fourchettes : elles se resserrent au fil des mesures."
 	end)
@@ -407,12 +410,12 @@ local function BuildRoutePage(page)
 		ns.RequestPlan("option", 0)
 		Options.Refresh()
 	end)
-	resetPace:SetPoint("TOPLEFT", 14, -360)
+	resetPace:SetPoint("TOPLEFT", 14, -384)
 
 	local wizardBtn = Button(page, "Assistant de départ…", 150, function()
 		Options.ShowWizard()
 	end)
-	wizardBtn:SetPoint("TOPLEFT", 14, -400)
+	wizardBtn:SetPoint("TOPLEFT", 14, -424)
 	local report = Button(page, "Rapport à copier…", 140, function()
 		ns.ShowReport()
 	end)
@@ -657,14 +660,24 @@ local function BuildPilotPage(page)
 		.. "Si le jeu bloque une action, cette partie se coupe toute seule (le rapport le dit).\n"
 		.. "Questie : quand le pilote prend et rend les quêtes, les réglages automatiques de Questie sont coupés"
 		.. " (remis si tu arrêtes le pilote).", -300)
-	local reset = Button(page, "Replacer le bouton d'objet", 190, function()
+	local reset = Button(page, "Replacer les boutons", 150, function()
 		if not InCombatLockdown() and ItineraireItemButton then
 			ns.db.ui.itemButtonPos = nil
 			ItineraireItemButton:ClearAllPoints()
 			ItineraireItemButton:SetPoint("TOP", UIParent, "TOP", -190, -150)
 		end
+		pcall(ns.Cible.ResetPosition)
 	end)
 	reset:SetPoint("TOPLEFT", 14, -372)
+	-- Bouton « Cibler » (Cible.lua) : vise le monstre de l'étape, ou le PNJ quand tu es tout près
+	CheckFn(page, "Bouton « Cibler » (monstre ou PNJ de l'étape)",
+		"Un clic vise le plus proche des monstres de l'étape (crâne) ou, tout près, le PNJ à qui parler (triangle vert). Raccourci : Échap > Options > Raccourcis > Itinéraire. /iti cible marques : sans les marques.",
+		function()
+			return P.Config().targetButton ~= false
+		end, function(v)
+			P.Config().targetButton = v
+			pcall(ns.Cible.Update)
+		end, 176, -372)
 
 	-- Talents, équipement, sacs (Autonomie.lua)
 	Header(page, "Talents, équipement, sacs", -404)

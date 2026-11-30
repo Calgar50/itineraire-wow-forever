@@ -38,7 +38,8 @@ Check("Fichiers de l'addon", function()
 	local missing = {}
 	for flag, file in pairs({ groupMissing = "Group.lua", gearMissing = "Gear.lua", piloteMissing = "Pilote.lua",
 		autoMissing = "Autonomie.lua", djMissing = "DungeonJournal.lua", monteeMissing = "Montee.lua",
-		monteeUIMissing = "MonteeUI.lua", triMissing = "Tri.lua", sacsMissing = "Sacs.lua", moteurMissing = "Moteur.lua" }) do
+		monteeUIMissing = "MonteeUI.lua", triMissing = "Tri.lua", sacsMissing = "Sacs.lua", moteurMissing = "Moteur.lua",
+		farmMissing = "Farm.lua", cibleMissing = "Cible.lua" }) do
 		if ns[flag] then
 			missing[#missing + 1] = file
 		end
@@ -287,6 +288,43 @@ Check("Pilote automatique", function()
 		return WATCH, line .. " (le jeu a bloqué une partie : elle est coupée pour la session)"
 	end
 	return OK, line
+end)
+
+Check("Bouton « Cibler »", function()
+	if ns.cibleMissing then
+		return BROKEN, "Cible.lua pas chargé"
+	end
+	if not rawget(_G, "ItineraireTargetButton") then
+		return BROKEN, "bouton pas créé"
+	end
+	local what = ns.Cible.What()
+	local line = tostring(ns.Cible.ReportLine() or "?")
+	if what then
+		local macro = ns.Cible.Macro(what.names, 8)
+		if #macro > 1000 then
+			return WATCH, line .. " (macro trop longue : " .. #macro .. " caractères)"
+		end
+	end
+	return OK, line
+end)
+
+Check("Coins de farm", function()
+	if ns.farmMissing then
+		return BROKEN, "Farm.lua pas chargé"
+	end
+	local n = ns.Farm.Count() or 0
+	if n == 0 then
+		return BROKEN, "données des camps absentes (Donnees/Camps.lua) -> quitte et relance complètement WoW"
+	end
+	local list = ns.Farm.Rank("xp") or {}
+	local best = list[1]
+	local text = string.format("%d camps connus · %d de ton niveau sur ce continent", n, #list)
+	if best then
+		local names = ns.Farm.MobNames(best.camp, 2)
+		text = text .. string.format(" · le meilleur : %s (~%s XP/h, à %s)", table.concat(names, ", "), ns.Farm.Thousands(best.hour),
+			Secs(best.walk))
+	end
+	return #list > 0 and OK or WATCH, text
 end)
 
 Check("DungeonJournal", function()

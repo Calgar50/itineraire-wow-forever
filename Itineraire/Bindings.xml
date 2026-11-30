@@ -7,4 +7,5 @@
 	<Binding name="ITINERAIRE_PILOTE" category="ADDONS">Itineraire_Pilote()</Binding>
 	<Binding name="ITINERAIRE_DJ" category="ADDONS">Itineraire_DungeonJournal()</Binding>
 	<Binding name="CLICK ItineraireItemButton:LeftButton" category="ADDONS"/>
+	<Binding name="CLICK ItineraireTargetButton:LeftButton" category="ADDONS"/>
 </Bindings>

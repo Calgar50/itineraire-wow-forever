@@ -35,7 +35,7 @@ local function ToSP(s)
 		--  l'épingle, ce qui coupe aussi le tracé du trajet sur la minicarte)
 		kind = s.kind == "service" and (s.service and s.service.kind == "trainer" and "trainer" or nil) or KINDS[s.kind],
 	}
-	if s.kind == "area" or s.kind == "dungeon" then
+	if s.kind == "area" or s.kind == "dungeon" or (s.kind == "service" and s.service and s.service.kind == "farm") then
 		stop.radius = s.radius
 	end
 	local ids = {}

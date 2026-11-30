@@ -18,6 +18,8 @@ local ICONS = {
 	inn = "Interface\\GossipFrame\\BinderGossipIcon",
 	region = "Interface\\GossipFrame\\TaxiGossipIcon",
 	mine = "Interface\\Icons\\Trade_Mining",
+	farm = "Interface\\Icons\\Ability_Warrior_Cleave",
+	gold = "Interface\\Icons\\INV_Misc_Coin_02",
 }
 
 local BACKDROP = {
@@ -440,7 +442,7 @@ local function StopIcon(s)
 	if s.kind == "service" then
 		local kind = s.service and s.service.kind
 		return ICONS[kind == "trainer" and "trainer" or kind == "inn" and "inn" or kind == "region" and "region"
-			or kind == "mine" and "mine" or "service"]
+			or kind == "mine" and "mine" or kind == "farm" and (s.service.mode == "or" and "gold" or "farm") or "service"]
 	end
 	if s.kind == "area" then
 		local t = s.tasks[1] and s.tasks[1].objective and s.tasks[1].objective.type
