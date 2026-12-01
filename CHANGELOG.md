@@ -562,3 +562,7 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     pas fait, le gain ne se verrait pas.
   - Tests : `session_test.lua` (relevé des cartes, contrôle automatique, quêtes retenues, temps jusqu'au 40),
     `trajet_vrai_test.lua`.
+- v3.5.1 (01/12/2026) : données à jour (outils/veille.py, automatique) :
+  - dropdon (60014b5 du 2026-12-01) : Data/Drops.lua, Data/Names.lua
+  - guildon-crafts (a25dfd9 du 2026-12-01) : Data/Recipes.lua
+  - finddon (7d0bedc du 2026-12-01) : Data/NPCs.lua, Data/Goods.lua

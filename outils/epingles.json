@@ -2,10 +2,10 @@
   "_lisez-moi": "Versions épinglées des données reprises (outils/donnees.py, outils/camps.py). Mises à jour par outils/veille.py (chaque jour sur GitHub) : contenu vérifié (tables seulement), empreintes SHA-256 recalculées, tests passés avant toute publication.",
   "donnees": {
     "dropdon": {
-      "commit": "31d5469ddf18fd44d8d6b83be29de9a2e6e99ced",
+      "commit": "60014b55324ec6b402d66896c0faa1cf9cda1b7f",
       "fichiers": {
-        "Data/Drops.lua": "8eddba8c9e22b93d1d379b0ae65dc8af58bb5b1ead84dbaf970588ed402bb3fd",
-        "Data/Names.lua": "ecffd15130eb9bd496242c3f20dc2c73f9a9cf609699584414c5182f80a4c00a"
+        "Data/Drops.lua": "ee4d23a2e453d20bc3528c0fa7d4543204c8cd0b19e5bd7275b2713026c0b644",
+        "Data/Names.lua": "24866f45357b39fef3d9c167fa2a5b1698fdc650e9b533d757baef168c464e7a"
       }
     },
     "dondata": {
@@ -15,16 +15,16 @@
       }
     },
     "guildon-crafts": {
-      "commit": "3e8e3c32eadfb3466fbf897bd32655771cf4aec3",
+      "commit": "a25dfd9c56b332b1def32d1af5c048681eeb7860",
       "fichiers": {
-        "Data/Recipes.lua": "9a667f0639f3cca315ccfce7af47f542ac1df1d9ef6abe1d5b8974f675b1ce36"
+        "Data/Recipes.lua": "99b5f99c0f8a4c2135cd7cfaafbb94c0840fb2155f86b2e5af1f3484abb29c92"
       }
     },
     "finddon": {
-      "commit": "f892ca8d0ef956c996189bb3c7900bd464e8ddf7",
+      "commit": "7d0bedce488142cc7efb539bc1395917887a1446",
       "fichiers": {
-        "Data/NPCs.lua": "ada7ecae1dd950f2bb693a541962b7232425f27db54f55554cd4a8bf752b17a0",
-        "Data/Goods.lua": "b085649fa772de3da548c3281332a7b98d5afa5e4bf07cedfc76293ad7eb8428"
+        "Data/NPCs.lua": "ca5a24b4c3a12b9599d64ceb7e266a83ee3b94ee821567ecc79282716e8076b1",
+        "Data/Goods.lua": "68a80deebfd3b36280d2125a25e3176356fd2f18ee0964202f865dcba1d888f4"
       }
     }
   },
