@@ -520,13 +520,19 @@ function Write-InstallerInfo([string]$AddOns) {
     $dir = Join-Path $AddOns 'Itineraire'
     if (-not (Test-Path -LiteralPath (Join-Path $dir 'Itineraire.toc'))) { return }
     $auto = if (Get-AutoTask) { 'true' } else { 'false' }
+    # Questie en attente du feu vert : dit dans le jeu par Itineraire (chiffres, points, '+' et 'v' seulement).
+    $hold = ''
+    if ($script:QuestieHold -and [string]$script:QuestieHold -match '^[0-9][0-9.]*(\+v?[0-9][0-9.]*)?$') {
+        $hold = ", attente = `"" + $script:QuestieHold + "`""
+    }
     $text = "-- Ecrit par Installer-Itineraire.ps1 (ne pas modifier)`r`n" +
-        "ItineraireInstallateur = { version = $InstallerVersion, auto = $auto, verifie = `"" + (Get-Date -Format 'yyyy-MM-dd HH:mm') + "`" }`r`n"
+        "ItineraireInstallateur = { version = $InstallerVersion, auto = $auto, verifie = `"" + (Get-Date -Format 'yyyy-MM-dd HH:mm') + "`"$hold }`r`n"
     [IO.File]::WriteAllText((Join-Path $dir 'Installateur.lua'), $text, (New-Object Text.UTF8Encoding $false))
 }
 
 # --- Programme -------------------------------------------------------------------------------
 $exit = 0
+$script:QuestieHold = $null
 $tempDir = $null
 $stage = $null
 try {
@@ -685,6 +691,7 @@ try {
             }
             if ($hold) {
                 Say ("   Questie {0} attend le feu vert des tests d'Itineraire ({1}) : versions en place gardees." -f $offered, $hold) Yellow
+                $script:QuestieHold = $offered
                 Say '   (verification chaque matin sur GitHub ; -SansFeuVert pour l''installer quand meme)' DarkGray
                 continue
             }

@@ -1,4 +1,4 @@
-# Veille des données d'Itinéraire, chaque jour (même PC éteint).
+# Veille des données d'Itinéraire, toutes les 4 heures (même PC éteint).
 # Questie, Forever Routes et les données de DonCoohd ont-ils changé ? Si oui : données régénérées et vérifiées, suite
 # de tests passée (vraie base QuestieDB et vraies cartes comprises), puis nouvelle version publiée ; la mise à jour
 # automatique de l'installateur l'installe ensuite chez chaque joueur (WoW fermé). Les tests tournent CHAQUE jour avec
@@ -12,7 +12,9 @@ name: Veille des données
 
 on:
   schedule:
-    - cron: "23 3 * * *" # 4 h 23 à Paris (5 h 23 l'été)
+    # Toutes les 4 h (Questie sort parfois 2 versions par jour, et GitHub peut retarder ou sauter un passage planifié :
+    # le 01/12, celui de 3 h 23 n'est parti qu'à 21 h 30, avant la sortie de Questie 12.17.0).
+    - cron: "23 */4 * * *"
   workflow_dispatch:
 
 permissions:

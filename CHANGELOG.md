@@ -568,3 +568,10 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - finddon (7d0bedc du 2026-12-01) : Data/NPCs.lua, Data/Goods.lua
 - v3.5.2 (02/12/2026) : données à jour (outils/veille.py, automatique) :
   - Questie 12.17.1 : quêtes jamais proposées et étiquettes (2793 -> 2798 cachées)
+- v3.5.3 (02/12/2026) : « questie est OOD et ne se met pas à jour ». Questie 12.17.0 (01/12 21:42 UTC) puis 12.17.1
+  (02/12 08:13) étaient retenues par l'installateur 6 faute de feu vert : la veille planifiée « 23 3 * * * » n'était
+  partie qu'à 21:30 UTC le 01/12 (retard de GitHub), juste avant 12.17.0, puis plus du tout ce jour-là. Lancée à la
+  main : tests verts avec 12.17.1 + QuestieDB 1.1.9, feu vert et 3.5.2 publiés tout seuls.
+  - Veille toutes les 4 h (`23 */4 * * *`) au lieu d'une fois par jour.
+  - Installateur : la version retenue est écrite dans `Installateur.lua` (`attente`) ; Itinéraire le dit dans le tchat
+    à la connexion (« Questie … est sortie : Itinéraire la teste d'abord ») et dans `/iti rapport` / `/iti controle`.

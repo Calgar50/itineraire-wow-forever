@@ -82,6 +82,9 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 6
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.5.3"] = {
+		"Questie retenue en attendant les tests : Itinéraire te le dit maintenant dans le tchat (avant, seul Questie disait « pas à jour », sans explication). Les tests tournent désormais toutes les 4 h, et une nouvelle Questie validée s'installe toute seule.",
+	},
 	["3.5.0"] = {
 		"CONTRÔLE AUTOMATIQUE : le /iti controle tourne tout seul à chaque connexion et à la déconnexion, sans rien afficher ; le résultat est gardé dans la sauvegarde (les 10 derniers). Le tchat ne parle que si quelque chose tombe EN PANNE. /iti controle auto pour couper.",
 		"TEMPS JUSQU'AU 40 : la fenêtre dit dans combien de temps tu passes le niveau suivant et le niveau 40 (monture), à ton rythme.",
@@ -1349,14 +1352,26 @@ function ns.InstallerInfo()
 	return info
 end
 
+-- Nouvelle Questie retenue par l'installateur tant que les tests d'Itinéraire ne sont pas passés avec elle
+-- (« 12.17.1+v1.1.9 »), ou nil.
+function ns.QuestieWaiting()
+	local info = ns.InstallerInfo()
+	local v = info and info.attente
+	if type(v) == "string" and v:match("^[%d%.]+%+?v?[%d%.]*$") then
+		return v
+	end
+	return nil
+end
+
 function ns.InstallerText()
 	local info = ns.InstallerInfo()
 	if not info then
 		return "installé à la main (pas de mise à jour automatique)"
 	end
-	return string.format("installateur v%d · mise à jour automatique %s · dernière vérification %s%s", info.version,
+	return string.format("installateur v%d · mise à jour automatique %s · dernière vérification %s%s%s", info.version,
 		info.auto and "ACTIVE" or "désactivée", tostring(info.verifie or "?"),
-		info.version < ns.INSTALLER_WANTED and " · INSTALLATEUR À METTRE À JOUR" or "")
+		info.version < ns.INSTALLER_WANTED and " · INSTALLATEUR À METTRE À JOUR" or "",
+		ns.QuestieWaiting() and (" · Questie " .. ns.QuestieWaiting() .. " en attente des tests") or "")
 end
 
 function ns.CheckVersions()
@@ -1399,6 +1414,12 @@ function ns.CheckVersions()
 	end
 	db.newsSeen = mine or db.newsSeen
 	local info = ns.InstallerInfo()
+	local waiting = ns.QuestieWaiting()
+	if waiting then
+		ns.Print("Questie " .. waiting:gsub("%+v?", " (base " , 1) .. (waiting:find("%+") and ")" or "")
+			.. " est sortie : Itinéraire la teste d'abord (toutes les 4 h sur GitHub) ; elle s'installera toute seule"
+			.. " dès que les tests passent. Le message « Questie n'est pas à jour » d'ici là est normal.")
+	end
 	if info and info.version < ns.INSTALLER_WANTED then
 		ns.Print("un nouvel installateur est sorti (6 : une nouvelle Questie attend que les tests d'Itinéraire passent avec elle) : télécharge le paquet sur " .. ns.HOME
 			.. " (onglet Releases) et relance-le. En attendant, tes mises à jour continuent.")
