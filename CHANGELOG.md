@@ -566,3 +566,5 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - dropdon (60014b5 du 2026-12-01) : Data/Drops.lua, Data/Names.lua
   - guildon-crafts (a25dfd9 du 2026-12-01) : Data/Recipes.lua
   - finddon (7d0bedc du 2026-12-01) : Data/NPCs.lua, Data/Goods.lua
+- v3.5.2 (02/12/2026) : données à jour (outils/veille.py, automatique) :
+  - Questie 12.17.1 : quêtes jamais proposées et étiquettes (2793 -> 2798 cachées)
