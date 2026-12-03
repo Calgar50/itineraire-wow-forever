@@ -1,6 +1,6 @@
 {
   "_lisez-moi": "Dernières versions de Questie et QuestieDB avec lesquelles tous les tests d'Itinéraire passent (outils/feu_vert.py, veille quotidienne). L'installateur 6 n'installe rien de plus récent.",
-  "questie": "12.17.1",
-  "questiedb": "1.1.9",
-  "teste": "2026-12-02"
+  "questie": "12.18.0",
+  "questiedb": "1.1.10",
+  "teste": "2026-12-03"
 }

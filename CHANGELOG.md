@@ -575,3 +575,8 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - Veille toutes les 4 h (`23 */4 * * *`) au lieu d'une fois par jour.
   - Installateur : la version retenue est écrite dans `Installateur.lua` (`attente`) ; Itinéraire le dit dans le tchat
     à la connexion (« Questie … est sortie : Itinéraire la teste d'abord ») et dans `/iti rapport` / `/iti controle`.
+- v3.5.4 (03/12/2026) : données à jour (outils/veille.py, automatique) :
+  - Questie 12.18.0 : quêtes jamais proposées et étiquettes (2798 -> 2800 cachées)
+  - dropdon (a352622 du 2026-12-03) : Data/Drops.lua, Data/Names.lua
+  - guildon-crafts (e92dc00 du 2026-12-03) : Data/Recipes.lua
+  - finddon (a7acefc du 2026-12-03) : Data/NPCs.lua, Data/Goods.lua

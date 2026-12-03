@@ -1,5 +1,5 @@
 -- Itinéraire : données reprises de guildon-crafts (https://github.com/WoW-Forever-Addons/guildon-crafts, fichier Data/Recipes.lua,
--- commit a25dfd9c56b332b1def32d1af5c048681eeb7860). Licence : GPL v3 (CMaNGOS classic-db, ForeverDB.net) ; All The Things (MIT). Voir LICENCE.txt et TIERS.txt.
+-- commit e92dc00887c327fd549beb0afbe3821e0e0979cd). Licence : GPL v3 (CMaNGOS classic-db, ForeverDB.net) ; All The Things (MIT). Voir LICENCE.txt et TIERS.txt.
 -- Fichier produit par outils/donnees.py : ne pas modifier à la main.
 -- Guildon recipes for WoW Forever. Built by tools/build_recipes.py from All The Things Forever (MIT),
 -- skill, result and reagents of classic spells from CMaNGOS classic-db (GPL v3), new Forever recipes from the client
@@ -8,7 +8,7 @@
 local _, ns = ...
 ns.ext = ns.ext or {}
 ns.ext.SOURCES = ns.ext.SOURCES or {}
-ns.ext.SOURCES["guildon-crafts/Data/Recipes.lua"] = "a25dfd9"
+ns.ext.SOURCES["guildon-crafts/Data/Recipes.lua"] = "e92dc00"
 ns.ext.RECETTES = {
 [2149]={165,0,"t",0,2302,1,"2318:2,2320:1",4,2,"","",3},
 [2152]={165,0,"t",0,2304,1,"2318:1",0,6,"","",1},
@@ -1935,7 +1935,7 @@ ns.ext.RECETTES = {
 [1255012]={165,0,"i",252895,252486,1,"8170:20,15420:120,1529:4,15407:2,14341:4,249429:10,248825:20",4,2,"","",-1},
 [1255013]={165,0,"i",252894,252485,1,"8170:20,15419:20,14341:4,15407:2,249429:10,248825:20",4,2,"","",-1},
 [1255014]={165,0,"i",252893,252484,1,"12810:6,12804:20,12803:20,249429:10,15407:4,14341:10,248825:20",4,2,"","",-1},
-[1255015]={165,0,"f",252892,252483,1,"12810:6,12809:10,7080:20,249429:10,15407:4,14341:10,248825:20",4,2,"","",-1},
+[1255015]={165,0,"i",252892,252483,1,"12810:6,12809:10,7080:20,249429:10,15407:4,14341:10,248825:20",4,2,"","",-1},
 [1255016]={165,0,"i",252891,252561,1,"8170:20,12803:20,7080:20,249429:10,15407:4,14341:10,248825:20",4,2,"","",-1},
 [1255017]={165,0,"i",252890,252482,1,"8170:16,14341:1,6260:4",4,2,"","",-1},
 [1255018]={165,0,"i",252889,252560,1,"8170:18,14341:1,6261:1,15407:1",4,2,"","",-1},
