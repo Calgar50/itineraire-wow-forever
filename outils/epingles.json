@@ -15,16 +15,16 @@
       }
     },
     "guildon-crafts": {
-      "commit": "a1c4157f49a7229317f74531df7d9b85e2945c28",
+      "commit": "a34fb784a375e5994c58037dc8caa7a657c38b74",
       "fichiers": {
-        "Data/Recipes.lua": "23bf6a549e5fc5d5286a29db44703d0a509a31271d45303153e749ff669b20fc"
+        "Data/Recipes.lua": "3f7458156224f4f615e5ea06cd74a41fb462c027a2cbc30b6c48ff3bbeee7f13"
       }
     },
     "finddon": {
-      "commit": "63dc068cf7ee1693d79351d1c11c8e8b636eb7ae",
+      "commit": "2e2eb1699a973075376000d947e72be447f9fb4a",
       "fichiers": {
-        "Data/NPCs.lua": "4c66b16bc0acc5ad108c12f6bc3f87863e275354f10524b34205de28a560988d",
-        "Data/Goods.lua": "788de934a651f0332f179ef78f43785de38a4b64b58150fc704d476823f7f11f"
+        "Data/NPCs.lua": "b257b6255d608210a8889f28996070d25476565bb1df22d38bb4e0b20d327fb3",
+        "Data/Goods.lua": "6cb9e6c457b00db0787786b90275607665df1635803d3f87ccc4b6a0fdfa5845"
       }
     }
   },
