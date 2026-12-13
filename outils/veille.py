@@ -18,7 +18,9 @@ Sans option : dit seulement ce qui a changé (rien n'est écrit).
 --questie-toujours avec --questie : décompresse Questie et QuestieDB même sans changement (essai des tests).
 --shortest-path=DOSSIER  y met Data/Zones.lua de la dernière version de Shortest Path (tests sur les vraies cartes).
 --resume=FICHIER   résumé en Markdown (notes de version).
-Si GITHUB_OUTPUT est défini : change=true|false et version=… y sont écrits (GitHub Actions).
+Si GITHUB_OUTPUT est défini : change=true|false et version=… y sont écrits (GitHub Actions), et alerte=politique
+quand les listes de la nouvelle Questie n'ont pas pu être reprises (les anciennes sont gardées, le reste continue,
+le workflow ouvre un ticket).
 Code de sortie : 0 (rien à faire, ou fait), 1 (erreur : ne rien publier).
 
 Usage : <python avec lupa> -I outils/veille.py [--appliquer] [--questie=DOSSIER] [--resume=FICHIER]
@@ -344,16 +346,27 @@ def main():
                 log(f"  ERREUR : {e}")
         if questie_new and q_src:
             trial = work / "Politique.lua"
-            run_tool(OUTILS / "politique_questie.py", q_src, f"--sortie={trial}")
-            if politique_body(trial.read_text(encoding="utf-8")) == politique_body((DONNEES / "Politique.lua").read_text(encoding="utf-8")):
-                log(f"  listes de Questie {q_version} identiques : rien à faire")
+            try:
+                run_tool(OUTILS / "politique_questie.py", q_src, f"--sortie={trial}")
+                if politique_body(trial.read_text(encoding="utf-8")) == politique_body((DONNEES / "Politique.lua").read_text(encoding="utf-8")):
+                    log(f"  listes de Questie {q_version} identiques : rien à faire")
+                    questie_new = False
+                else:
+                    before = count_hidden((DONNEES / "Politique.lua").read_text(encoding="utf-8"))
+                    after = count_hidden(trial.read_text(encoding="utf-8"))
+                    if after < before * MIN_KEEP:
+                        raise RuntimeError(f"Questie {q_version} : {after} quêtes cachées au lieu de {before} (refusé)")
+                    lines.append(f"Questie {q_version} : quêtes jamais proposées et étiquettes ({before} -> {after} cachées)")
+            except Exception as e:
+                # Listes de Questie illisibles ou invraisemblables (Questie a changé ses fichiers : outil à adapter).
+                # Les listes déjà embarquées restent bonnes pour jouer : on les garde et le RESTE de la veille continue
+                # (autres données, tests avec la dernière QuestieDB, feu vert de l'installateur). Sans ça, une Questie
+                # qui déplace une fonction retenait toutes les mises à jour chez les joueurs (du 09 au 13/12/2026).
+                # « alerte » fait ouvrir le ticket par le workflow : la panne reste visible tant qu'elle dure.
                 questie_new = False
-            else:
-                before = count_hidden((DONNEES / "Politique.lua").read_text(encoding="utf-8"))
-                after = count_hidden(trial.read_text(encoding="utf-8"))
-                if after < before * MIN_KEEP:
-                    raise RuntimeError(f"Questie {q_version} : {after} quêtes cachées au lieu de {before} (refusé)")
-                lines.append(f"Questie {q_version} : quêtes jamais proposées et étiquettes ({before} -> {after} cachées)")
+                errors.append(f"listes de Questie {q_version} non reprises (celles de {politique_version()} gardées)")
+                log(f"  ERREUR : listes de Questie {q_version} non reprises, celles de {politique_version()} gardées :\n{e}")
+                output(alerte="politique")
         anything = bool(don) or bool(camps) or questie_new
 
         if not anything:
@@ -388,7 +401,7 @@ def main():
         note(version, lines)
         summary = [f"Données à jour automatiquement (veille quotidienne) :", ""] + [f"- {l}" for l in lines]
         if errors:
-            summary += ["", "Sources injoignables cette fois (gardées telles quelles) : " + " ; ".join(errors)]
+            summary += ["", "Sources non reprises cette fois (gardées telles quelles) : " + " ; ".join(errors)]
         summary += ["", "Contenu vérifié (empreintes, aucune ligne de code dans les données, listes qui ne fondent pas) "
                         "et suite de tests passée avant publication. Un /reload suffit (pas de nouveau fichier)."]
         if resume_path:

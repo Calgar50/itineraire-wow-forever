@@ -84,7 +84,26 @@ assert(not avail[843], "quête du journal proposée")
 for _, id in ipairs({ 8580, 8582, 8588, 8590 }) do
 	assert(hidden[id] and not avail[id], "effort de guerre d'AQ proposé : " .. id)
 end
-assert(ns.Moteur.Reason(94332) == "répétable", "commission d'artisan : " .. tostring(ns.Moteur.Reason(94332)))
+-- Une quête répétable n'est jamais proposée, et le moteur dit pourquoi. L'exemple est pris dans la base elle-même :
+-- jusqu'à QuestieDB 1.1.11 c'étaient les « commissions d'artisan » (94332…), qui depuis la 1.1.12 ne sont plus ni
+-- répétables ni quotidiennes (« Craftsman's Writ quests are no longer daily ») — un numéro écrit ici casserait la
+-- veille à chaque retouche des données.
+local rep
+for _, id in ipairs(LQ.Quest.GetAllIds()) do
+	if (tonumber(LQ.Quest.Get(id, "specialFlags")) or 0) % 2 == 1 and not hidden[id] and not doneSet[id] and id ~= 843
+		and (not rep or id < rep) then
+		rep = id
+	end
+end
+assert(rep, "aucune quête répétable dans la base")
+assert(ns.Moteur.Reason(rep) == "répétable" and not avail[rep],
+	"quête répétable " .. rep .. " : " .. tostring(ns.Moteur.Reason(rep)) .. (avail[rep] and " (proposée)" or ""))
+-- Les commissions d'artisan commencent par un objet (pas de donneur placé) : disponibles ou non selon la base, elles
+-- n'entrent pas dans le trajet (vérifié plus bas : aucune étape ne les concerne).
+local function Commission(id)
+	local q = id and ns.Data.Quest(id)
+	return q and q.zoneOrSort == 16941 -- (tri « Crafting » de Questie)
+end
 -- objet de quête sans position (515) : potion d'alchimie
 assert(ns.Data.CraftedBy(3388) == "Alchimie", "potion de sang de troll forte : " .. tostring(ns.Data.CraftedBy(3388)))
 assert(ns.Data.CraftedBy(3509) == nil, "écaille de Daguéchine : pas fabriquée")
@@ -135,6 +154,9 @@ Advance(5)
 assert(ns.plan and #ns.plan.order > 0, "pas de trajet")
 for k, s in ipairs(ns.plan.order) do
 	if k <= 12 then print(k, s.kind, s.title) end
+	for _, sq in ipairs(s.quests or {}) do
+		assert(not Commission(sq.id), "commission d'artisan dans le trajet : " .. tostring(sq.id) .. " (" .. tostring(s.title) .. ")")
+	end
 end
 -- 3.4.1 : chaque fichier de données note sa source ; /iti controle le dit (et compare la version de Questie)
 local report = ns.Controle.Run()

@@ -65,10 +65,19 @@ assert(cbor(hex("7f657374726561646d696e67ff")) == "streaming")
 local trou = cbor(hex("8301f603"))
 assert(trou[1] == 1 and trou[2] == nil and trou[3] == 3)
 
--- Contrat et mode
-assert(LQ.RequireContract(4) == true, "contrat 4")
+-- Contrat et mode. Depuis le contrat 6 (QuestieDB 1.1.12), la bibliothèque se demande par GetLibQuestieDB(contrat,
+-- nom de l'addon) : c'est ce que fait Moteur.lua. Le global LibQuestieDB va devenir un mandataire puis disparaître :
+-- il n'est contrôlé qu'avec une base d'avant.
+if GetLibQuestieDB then
+	local lib, msg = GetLibQuestieDB(6, "Itineraire")
+	assert(type(lib) == "table" and type(lib.Quest) == "table" and type(lib.Quest.Get) == "function",
+		"GetLibQuestieDB(6) : " .. tostring(msg))
+	assert(lib.Quest.Get(843, "name") == LQ.Quest.Get(843, "name"), "bibliothèque demandée différente de la base chargée")
+else
+	assert(LQ.RequireContract(4) == true, "contrat 4")
+	assert(LibQuestieDB == LQ, "global LibQuestieDB")
+end
 assert(LQ.readMode == "baked", "mode baked")
-assert(LibQuestieDB == LQ, "global LibQuestieDB")
 print("contrat", LQ.contractVersion, "min", LQ.minSupportedContract, "mode", LQ.readMode, "saveur", LQ.flavor.name)
 
 -- Quête 843

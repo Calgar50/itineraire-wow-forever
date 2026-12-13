@@ -587,3 +587,24 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
 - v3.5.6 (07/12/2026) : données à jour (outils/veille.py, automatique) :
   - guildon-crafts (a34fb78 du 2026-12-07) : Data/Recipes.lua
   - finddon (2e2eb16 du 2026-12-07) : Data/NPCs.lua, Data/Goods.lua
+- v3.5.7 (13/12/2026) : « les builds github tombent en failed ». La veille échouait à chaque passage depuis le 09/12
+  17:59 UTC (Questie 12.19.0, sortie à 13:42) : `outils/politique_questie.py` plantait sur
+  `ContentPhases.BlacklistForeverQuestsByPhase` (« attempt to call field '?' »), que la liste noire de Questie appelle
+  désormais pour WoW Forever et que le remplaçant minimal du module `ContentPhases` n'avait pas. Rien n'était donc
+  publié (données de DonCoohd comprises), et Questie 12.19.0, 12.19.1 puis 12.20.0 restaient retenues chez les
+  joueurs faute de feu vert.
+  - `politique_questie.py` lit les vrais `ContentPhases/ContentPhases.lua` et `ContentPhases/Forever.lua` de Questie
+    (sous le même Lua bridé, empreintes notées) : les quêtes des phases pas encore ouvertes (phase active de Forever
+    d'après Questie : 2) et celles de l'invasion du Fléau sont cachées comme dans Questie. Les erreurs Lua nomment
+    maintenant le fichier de Questie en cause.
+  - `veille.py` : des listes de Questie illisibles ou invraisemblables ne bloquent plus le reste (autres données,
+    tests avec la dernière QuestieDB, feu vert) ; les listes embarquées sont gardées, `alerte=politique` fait ouvrir
+    le ticket par le workflow.
+  - QuestieDB 1.1.12 (contrat 6) : la bibliothèque se demande par `GetLibQuestieDB(6, "Itineraire")` ; le global
+    `LibQuestieDB` va devenir un mandataire qui dit au joueur de mettre l'addon à jour, puis disparaître.
+    `Moteur.Lib()` ne lit plus le global quand `GetLibQuestieDB` existe (refus = arrêt du moteur, gardé pour la
+    session) ; base plus ancienne : global + `RequireContract(4)` comme avant. `tests/contrat_test.lua`.
+  - QuestieDB 1.1.12 toujours : les 150 « commissions d'artisan » (94xxx, tri « Crafting ») ne sont plus ni
+    répétables ni quotidiennes. `moteur_vrai_test` prenait la 94332 comme exemple de quête répétable : l'exemple est
+    maintenant choisi dans la base. Elles commencent par un objet (pas de donneur placé), donc restent hors trajet
+    (vérifié par le test) ; le nombre de « quêtes disponibles » monte d'autant (140 -> 243 au niveau 26).

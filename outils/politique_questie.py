@@ -28,6 +28,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "Itineraire" / "Donnees" / "Politique.lua"
 DEFAULT = pathlib.Path(r"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\Questie")
 FILES = ["Database/Corrections/QuestieQuestBlacklist.lua", "Database/Corrections/questTagInfoCorrections.lua"]
+# Phases de contenu (depuis Questie 12.19) : pour WoW Forever, la liste noire cache aussi les quêtes des phases pas
+# encore ouvertes (ContentPhases.BlacklistForeverQuestsByPhase, phase active = ContentPhases.activePhases.Forever) et
+# celles de l'invasion du Fléau (ContentPhases.IsInvasionActiveForCurrentFlavor). Ces deux fichiers sont donc lus dans
+# Questie lui-même, avant la liste noire qui s'en sert : la phase active suit Questie, rien n'est recopié ici.
+# Absents d'une Questie plus ancienne (qui ne s'en sert pas) : le remplaçant minimal de STUBS suffit alors.
+PHASES = ["Database/Corrections/ContentPhases/ContentPhases.lua", "Database/Corrections/ContentPhases/Forever.lua"]
 
 STUBS = r"""
 local modules = {}
@@ -69,6 +75,12 @@ local function charger(src, nom)
 end
 loadstring = charger
 load = function() return nil, "load refusé" end
+-- Un fichier de Questie, avec son nom dans les messages d'erreur (sinon « <python>:7170 » sans dire quel fichier).
+function EXECUTER(src, nom)
+  local f, err = charger(src, "=" .. nom)
+  if not f then error(err, 0) end
+  f()
+end
 """
 
 
@@ -83,12 +95,15 @@ def main():
     lua = lupa.LuaRuntime(unpack_returned_tuples=True, register_eval=False, register_builtins=False,
                           attribute_filter=refuser_attributs)
     lua.execute(BRIDE)
+    executer = lua.eval("EXECUTER")
+    lua.execute("EXECUTER = nil")  # (les fichiers de Questie ne le voient pas)
     lua.execute(STUBS)
     sums = []
-    for rel in FILES:
+    for rel in [p for p in PHASES if (src / p).is_file()] + FILES:
         data = (src / rel).read_bytes()
         sums.append((rel, hashlib.sha256(data).hexdigest()))
-        lua.execute(data.decode("utf-8"))
+        executer(data.decode("utf-8"), rel)
+    phase = lua.eval("MODULES.ContentPhases.activePhases.Forever")
     hidden = lua.eval("MODULES.QuestieQuestBlacklist:Load()")
     cachees = set(int(k) for k, v in hidden.items() if v not in (False, None))
     # Effort de guerre d'Ahn'Qiraj : Questie les cache par défaut (showAQWarEffortQuests = false)
@@ -99,7 +114,7 @@ def main():
     for f in sorted((src / "Database/Corrections/Holidays/quests").glob("*.lua")):
         data = f.read_bytes()
         sums.append((f.relative_to(src).as_posix(), hashlib.sha256(data).hexdigest()))
-        lua.execute(data.decode("utf-8"))
+        executer(data.decode("utf-8"), f.relative_to(src).as_posix())
     for q in lua.eval("MODULES.QuestieEvent.eventQuests").values():
         if q[2] is not None:
             cachees.add(int(q[2]))
@@ -110,8 +125,11 @@ def main():
     tags = sorted((int(k), int(v[1])) for k, v in corr.items() if v is not None and v[1] is not None)
 
     out = ["-- Itinéraire : listes de politique reprises de Questie " + version + " (GPL v3, github.com/Questie/Questie),",
-           "-- évaluées pour WoW Forever (contenu « Era ») par outils/politique_questie.py : ne pas modifier à la main.",
-           "-- Fichiers lus (SHA-256) :"]
+           "-- évaluées pour WoW Forever (contenu « Era ») par outils/politique_questie.py : ne pas modifier à la main."]
+    if phase is not None:
+        out.append("-- Phase de contenu de WoW Forever d'après Questie : %d (les quêtes des phases suivantes sont cachées)."
+                   % int(phase))
+    out += ["-- Fichiers lus (SHA-256) :"]
     out += ["--   %s %s" % (rel, h) for rel, h in sums]
     out += ["local _, ns = ...", "ns.ext = ns.ext or {}",
             "-- (pour /iti controle : version de Questie dont viennent ces listes)",
@@ -134,7 +152,8 @@ def main():
     text = "\n".join(out) + "\n"
     out_path.write_bytes(text.encode("utf-8"))
     print("Questie", version, ":", len(cachees), "quêtes cachées (dont", events, "d'événements et", len(aq_ids),
-          "de l'effort de guerre d'AQ),", len(tags), "étiquettes ->", out_path)
+          "de l'effort de guerre d'AQ" + ("" if phase is None else " ; phase de contenu %d" % int(phase)) + "),",
+          len(tags), "étiquettes ->", out_path)
 
 
 if __name__ == "__main__":

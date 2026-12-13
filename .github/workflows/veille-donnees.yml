@@ -4,6 +4,8 @@
 # automatique de l'installateur l'installe ensuite chez chaque joueur (WoW fermé). Les tests tournent CHAQUE jour avec
 # la dernière QuestieDB publiée : verts, ils donnent le « feu vert » (outils/feu-vert.json) qui laisse l'installateur 6
 # installer cette version de Questie ; rouges, ils ouvrent un ticket et Questie reste en attente chez les joueurs.
+# Des listes de Questie devenues illisibles (Questie a changé ses fichiers) ouvrent aussi un ticket, mais ne retiennent
+# rien : les listes déjà embarquées sont gardées, les autres données, les tests et le feu vert continuent.
 #
 # Sécurité : l'étape qui télécharge et exécute (sous Lua bridé) ce qui vient d'ailleurs n'a AUCUN droit d'écriture.
 # L'étape qui publie ne lance rien de venu d'ailleurs : elle recopie les fichiers autorisés, les contrôle
@@ -32,6 +34,9 @@ jobs:
       change: ${{ steps.veille.outputs.change }}
       version: ${{ steps.veille.outputs.version }}
       feu: ${{ steps.feu.outputs.change }}
+      # « politique » : les listes de la nouvelle Questie n'ont pas pu être reprises (anciennes gardées, le reste
+      # continue) -> ticket, sans rien retenir.
+      alerte: ${{ steps.veille.outputs.alerte }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,7 +131,7 @@ jobs:
 
   signaler:
     needs: [preparer, publier]
-    if: failure()
+    if: always() && (failure() || needs.preparer.outputs.alerte != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -136,11 +141,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERTE: ${{ needs.preparer.outputs.alerte }}
+          ECHEC: ${{ contains(needs.*.result, 'failure') }}
         run: |
           T="Veille des données : échec"
+          if [ "$ECHEC" = "true" ]; then
+            B="La veille a échoué : rien n'a été publié, et une nouvelle Questie éventuelle reste en attente chez les joueurs (pas de feu vert). Détails : $RUN_URL"
+          else
+            B="Les listes de la nouvelle Questie n'ont pas pu être reprises (alerte « $ALERTE ») : outils/politique_questie.py est à adapter. Les anciennes listes sont gardées et le reste de la veille a continué (autres données, tests, feu vert de l'installateur). Détails : $RUN_URL"
+          fi
           N=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$T\" in:title" --json number --jq 'length')
           if [ "$N" = "0" ]; then
-            gh issue create -R "$GITHUB_REPOSITORY" --title "$T" --body "La veille quotidienne a échoué : rien n'a été publié, et une nouvelle Questie éventuelle reste en attente chez les joueurs (pas de feu vert). Détails : $RUN_URL"
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$T" --body "$B"
           else
             echo "ticket déjà ouvert"
           fi

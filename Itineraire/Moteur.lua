@@ -9,12 +9,15 @@
 --
 -- Même forme que les modules de Questie qu'il remplace (M.DB, M.Zone, M.XP, M.Avail…) : Data.lua choisit l'un ou
 -- l'autre, le reste d'Itinéraire ne voit pas la différence.
-local _, ns = ...
+local ADDON, ns = ...
 local Moteur = {}
 ns.Moteur = Moteur
 
-local CONTRACT = 4 -- version du contrat QuestieDB pour laquelle ce moteur est écrit
-local L, why
+local CONTRACT = 4 -- version du contrat QuestieDB pour laquelle ce moteur est écrit (Enum.classKeys, Enum.npcFlags)
+-- Depuis le contrat 6 (QuestieDB 1.1.12), la bibliothèque se demande par GetLibQuestieDB(contrat, nom de l'addon) :
+-- le global LibQuestieDB va disparaître, et QuestieDB dira au joueur de mettre à jour tout addon qui le lit encore.
+local CONTRACT_NAMED = 6
+local L, why, refused
 
 local function Call(fn, ...)
 	if type(fn) ~= "function" then
@@ -32,16 +35,34 @@ function Moteur.Lib()
 	if L then
 		return L
 	end
-	local lib = rawget(_G, "LibQuestieDB")
-	if type(lib) ~= "table" then
-		why = "QuestieDB absent (l'addon QuestieDB est-il activé ?)"
-		return nil
+	if refused then
+		return nil -- (refus de QuestieDB : valable pour toute la session, inutile de redemander à chaque lecture)
 	end
-	if type(lib.RequireContract) == "function" then
-		local ok, good, msg = pcall(lib.RequireContract, CONTRACT)
-		if not ok or not good then
-			why = "QuestieDB incompatible : " .. tostring(msg or good)
+	local lib
+	local ask = rawget(_G, "GetLibQuestieDB")
+	if type(ask) == "function" then
+		-- QuestieDB récent : jamais le global (comme le demande sa documentation). Un contrat refusé arrête le moteur
+		-- sans se rabattre sur le global ; QuestieDB dit lui-même au joueur quoi mettre à jour.
+		local ok, got, msg = pcall(ask, CONTRACT_NAMED, type(ADDON) == "string" and ADDON or "Itineraire")
+		if not ok or type(got) ~= "table" then
+			why = "QuestieDB incompatible : " .. tostring((not ok and got) or msg or "contrat refusé")
+			refused = true
 			return nil
+		end
+		lib = got
+	else
+		-- QuestieDB d'avant le contrat 6 : le global, et son contrôle de contrat.
+		lib = rawget(_G, "LibQuestieDB")
+		if type(lib) ~= "table" then
+			why = "QuestieDB absent (l'addon QuestieDB est-il activé ?)"
+			return nil
+		end
+		if type(lib.RequireContract) == "function" then
+			local ok, good, msg = pcall(lib.RequireContract, CONTRACT)
+			if not ok or not good then
+				why = "QuestieDB incompatible : " .. tostring(msg or good)
+				return nil
+			end
 		end
 	end
 	for _, entity in ipairs({ "Quest", "Npc", "Object", "Item" }) do

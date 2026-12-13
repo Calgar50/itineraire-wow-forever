@@ -82,6 +82,11 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 6
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.5.7"] = {
+		"QUESTIE RETENUE DEPUIS LE 9 DÉCEMBRE : ses versions 12.19 et 12.20 restaient « en attente des tests ». Rien de cassé en jeu : l'outil qui relit les listes de Questie butait sur une de ses nouveautés (les phases de contenu de Forever). Réparé, et une panne de ce genre ne retient plus rien : une Questie testée s'installe de nouveau toute seule.",
+		"Itinéraire suit maintenant ces phases : les quêtes des raids pas encore ouverts sur Forever (Cœur du Magma, Repaire de l'Aile noire…) ne te sont plus proposées.",
+		"QuestieDB change sa façon de se laisser lire par les autres addons : Itinéraire s'y est mis (sinon QuestieDB t'aurait bientôt demandé de le mettre à jour). Rien ne change pour toi.",
+	},
 	["3.5.3"] = {
 		"Questie retenue en attendant les tests : Itinéraire te le dit maintenant dans le tchat (avant, seul Questie disait « pas à jour », sans explication). Les tests tournent désormais toutes les 4 h, et une nouvelle Questie validée s'installe toute seule.",
 	},
