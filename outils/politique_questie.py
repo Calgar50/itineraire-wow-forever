@@ -64,13 +64,15 @@ def refuser_attributs(obj, nom, ecriture):
 
 # Lua bridé avant d'exécuter les fichiers de Questie : ni fichiers, ni commandes, ni bytecode, ni Python.
 BRIDE = r"""
-local rawloadstring = loadstring
+-- (type et string.byte gardés ici : un fichier exécuté qui remplacerait string.byte ne désarme pas le refus du
+-- bytecode, que ce contrôle lit sinon à travers la table string partagée)
+local rawloadstring, genre, octet = loadstring, type, string.byte
 io, os, package, require, module, dofile, loadfile, python = nil, nil, nil, nil, nil, nil, nil, nil
 debug = { traceback = debug and debug.traceback }
 string.dump = nil
 local function charger(src, nom)
-  if type(src) ~= "string" then return nil, "source invalide" end
-  if src:byte(1) == 27 then return nil, "bytecode refusé" end
+  if genre(src) ~= "string" then return nil, "source invalide" end
+  if octet(src, 1) == 27 then return nil, "bytecode refusé" end
   return rawloadstring(src, nom)
 end
 loadstring = charger
@@ -112,6 +114,10 @@ def main():
     cachees |= aq_ids
     events = 0
     for f in sorted((src / "Database/Corrections/Holidays/quests").glob("*.lua")):
+        # Le nom est recopié dans un commentaire de Politique.lua : un nom d'archive avec un saut de ligne y ferait
+        # une ligne de code (que le contrôle de publication ne regarde que par mots interdits).
+        if not re.fullmatch(r"[A-Za-z0-9_-]+\.lua", f.name):
+            sys.exit(f"nom de fichier inattendu dans Questie : {f.name!r}")
         data = f.read_bytes()
         sums.append((f.relative_to(src).as_posix(), hashlib.sha256(data).hexdigest()))
         executer(data.decode("utf-8"), f.relative_to(src).as_posix())

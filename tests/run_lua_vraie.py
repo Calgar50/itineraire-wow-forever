@@ -151,7 +151,9 @@ rt = L.LuaRuntime(encoding=None, unpack_returned_tuples=True, register_eval=Fals
 # Bride le Lua AVANT toute exécution de code : plus de fichiers, de commandes, de C natif ni de Python.
 BRIDE = r"""
 local hote = ...
-local rawloadstring, lire, err = loadstring, hote.lire, error
+-- (type et string.byte gardés ici : un fichier exécuté qui remplacerait string.byte ne désarme pas le refus du
+-- bytecode, que ce contrôle lit sinon à travers la table string partagée)
+local rawloadstring, lire, err, genre, octet = loadstring, hote.lire, error, type, string.byte
 os = { clock = os.clock, date = os.date, time = os.time, difftime = os.difftime }
 io = { write = io.write, stdout = io.stdout, stderr = io.stderr }
 debug = { traceback = debug.traceback }
@@ -166,8 +168,8 @@ end
 package = nil
 -- Pas de bytecode (le vérificateur de Lua 5.1 n'est pas sûr).
 local function charger(src, nom)
-  if type(src) ~= "string" then return nil, "source invalide" end
-  if src:byte(1) == 27 then return nil, "bytecode refusé" end
+  if genre(src) ~= "string" then return nil, "source invalide" end
+  if octet(src, 1) == 27 then return nil, "bytecode refusé" end
   return rawloadstring(src, nom)
 end
 loadstring = charger
