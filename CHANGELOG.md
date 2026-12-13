@@ -608,3 +608,8 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     répétables ni quotidiennes. `moteur_vrai_test` prenait la 94332 comme exemple de quête répétable : l'exemple est
     maintenant choisi dans la base. Elles commencent par un objet (pas de donneur placé), donc restent hors trajet
     (vérifié par le test) ; le nombre de « quêtes disponibles » monte d'autant (140 -> 243 au niveau 26).
+- v3.5.7 (13/12/2026) : données à jour (outils/veille.py, automatique) :
+  - Questie 12.20.0 : quêtes jamais proposées et étiquettes (2800 -> 3341 cachées)
+  - dropdon (6fdd372 du 2026-12-12) : Data/Drops.lua, Data/Names.lua
+  - guildon-crafts (48e81aa du 2026-12-12) : Data/Recipes.lua
+  - finddon (2732b19 du 2026-12-12) : Data/NPCs.lua, Data/Goods.lua
