@@ -613,3 +613,5 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - dropdon (6fdd372 du 2026-12-12) : Data/Drops.lua, Data/Names.lua
   - guildon-crafts (48e81aa du 2026-12-12) : Data/Recipes.lua
   - finddon (2732b19 du 2026-12-12) : Data/NPCs.lua, Data/Goods.lua
+- v3.5.8 (14/12/2026) : données à jour (outils/veille.py, automatique) :
+  - finddon (e5bc069 du 2026-12-14) : Data/NPCs.lua
