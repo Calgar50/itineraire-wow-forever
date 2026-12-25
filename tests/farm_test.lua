@@ -27,7 +27,16 @@ Advance(5)
 
 -- XP d'un monstre (jeu classique)
 local F = ns.Farm
-assert(F.Count() == 274, "camps : " .. tostring(F.Count()))
+-- Les camps viennent de Forever Routes et la veille les met à jour toute seule : jamais de nombre figé ici (274 en 0.4.4,
+-- 299 en 0.4.9 : la veille est restée bloquée du 23 au 25/12), mais assez de camps, tous lisibles par Farm.lua.
+local camps = ns.ext.CAMPS.camps
+assert(F.Count() == #camps and #camps >= 200, "camps : " .. tostring(F.Count()))
+for i, c in ipairs(camps) do
+	local ok = type(c.m) == "number" and type(c.x) == "number" and type(c.y) == "number" and c.x >= 0 and c.x <= 100
+		and c.y >= 0 and c.y <= 100 and type(c.lo) == "number" and type(c.hi) == "number" and c.lo <= c.hi
+		and type(c.n) == "number" and type(c.mobs) == "table" and type(c.ids) == "table" and #c.ids % 2 == 0
+	assert(ok, "camp illisible : n° " .. i)
+end
 assert(F.KillXP(30, 30) == 195, "xp même niveau")
 assert(math.abs(F.KillXP(30, 29) - 195 * (1 - 1 / 12)) < 1e-6, "xp un niveau en dessous")
 assert(F.KillXP(30, 22) == 0 and F.GrayLevel(30) == 22, "gris")
@@ -174,5 +183,5 @@ assert(not ns.plan.warnings, "avertissement : " .. tostring(ns.plan.warnings and
 local okR, report = pcall(ns.ReportText)
 assert(okR and type(report) == "string", "rapport : " .. tostring(report))
 assert(report:find("Bouton Cibler : actif"), "rapport sans bouton Cibler")
-assert(report:find("Farm : 274 camps · auto oui"), "rapport sans farm")
+assert(report:find("Farm : " .. #camps .. " camps · auto oui", 1, true), "rapport sans farm")
 print("OK farm")

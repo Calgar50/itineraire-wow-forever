@@ -92,6 +92,9 @@ item(7105, "Bottes portées", "INVTYPE_FEET", 4, 3, 18, { RESISTANCE0_NAME = 80,
 item(7106, "Sac en lin", "", 1, 0, 0, {})
 item(7300, "Bijou à effet", "INVTYPE_TRINKET", 4, 0, 10, { ITEM_MOD_STAMINA_SHORT = 1 })
 item(7301, "Bijou meilleur", "INVTYPE_TRINKET", 4, 0, 18, { ITEM_MOD_STAMINA_SHORT = 8 })
+item(7401, "Espadon du joueur", "INVTYPE_2HWEAPON", 2, 8, 18, { ITEM_MOD_STAMINA_SHORT = 5 })
+item(7402, "Targe", "INVTYPE_SHIELD", 4, 6, 18, { RESISTANCE0_NAME = 400, ITEM_MOD_STAMINA_SHORT = 6 })
+item(7403, "Sabre", "INVTYPE_WEAPONMAINHAND", 2, 7, 18, { ITEM_MOD_STAMINA_SHORT = 12 })
 EQUIPPED = { [1] = 7100, [5] = 7102, [8] = 7105, [13] = 7300, [14] = 7300 }
 function GetInventoryItemLink(_, slot) return EQUIPPED[slot] and link(EQUIPPED[slot]) end
 function GetInventoryItemID(_, slot) return EQUIPPED[slot] end
@@ -132,6 +135,12 @@ local function EquipByName(l, slot)
 			local old = EQUIPPED[slot]
 			EQUIPPED[slot] = id
 			BAGS[0][s] = old and { hyperlink = link(old), itemID = old, isBound = true } or nil
+			-- un bouclier fait tomber l'arme à deux mains dans les sacs
+			if slot == 17 and EQUIPPED[16] and ITEMS[EQUIPPED[16]].equipLoc == "INVTYPE_2HWEAPON" then
+				BAGS[0][s] = { hyperlink = link(EQUIPPED[16]), itemID = EQUIPPED[16], isBound = true }
+				EQUIPPED[16] = nil
+				C_Timer.After(0.05, function() Fire("PLAYER_EQUIPMENT_CHANGED", 16, false) end)
+			end
 			EQUIP_CALLS[#EQUIP_CALLS + 1] = id .. "@" .. slot
 			C_Timer.After(0.05, function() Fire("PLAYER_EQUIPMENT_CHANGED", slot, true) end)
 			C_Timer.After(0.1, function() Fire("BAG_UPDATE_DELAYED") end)
@@ -212,6 +221,46 @@ Fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
 Fire("BAG_UPDATE_DELAYED")
 Advance(3)
 assert(EQUIPPED[1] == 7100, "le casque remis à la main a été remplacé de nouveau")
+
+-- 3 bis. (13/12, en jeu) Arme à deux mains remise AUSSITÔT, à chaque fois que le pilote l'enlève : il insistait (bouclier,
+--    sabre, bouclier, sabre… 8 fois en 8 s) parce qu'il ignorait tout changement dans les 3 s après le sien.
+local function Free()
+	for s = 1, 8 do if not BAGS[0][s] then return s end end
+	error("sacs pleins")
+end
+local function PutTwoHander()
+	for s, e in pairs(BAGS[0]) do if e.itemID == 7401 then BAGS[0][s] = nil end end
+	for _, inv in ipairs({ 16, 17 }) do
+		if EQUIPPED[inv] then
+			BAGS[0][Free()] = { hyperlink = link(EQUIPPED[inv]), itemID = EQUIPPED[inv], isBound = true }
+			EQUIPPED[inv] = nil
+		end
+	end
+	EQUIPPED[16] = 7401
+	Fire("PLAYER_EQUIPMENT_CHANGED", 16, true)
+	Fire("PLAYER_EQUIPMENT_CHANGED", 17, false)
+	Fire("BAG_UPDATE_DELAYED")
+end
+for s = 1, 8 do BAGS[0][s] = nil end
+EQUIPPED[16] = 7401
+BAGS[0][1] = { hyperlink = link(7402), itemID = 7402, isBound = true }
+BAGS[0][2] = { hyperlink = link(7403), itemID = 7403, isBound = true }
+EQUIP_CALLS = {}
+Fire("BAG_UPDATE_DELAYED")
+for _ = 1, 60 do
+	Advance(0.1)
+	if EQUIPPED[16] == 7403 and EQUIPPED[17] == 7402 then break end
+end
+assert(EQUIPPED[16] == 7403 and EQUIPPED[17] == 7402, "bouclier et sabre pas mis : " .. table.concat(EQUIP_CALLS, ","))
+Advance(0.3)
+EQUIP_CALLS = {}
+for _ = 1, 100 do
+	if EQUIPPED[16] ~= 7401 then PutTwoHander() end
+	Advance(0.1)
+end
+assert(#EQUIP_CALLS == 0, "le pilote insiste contre le joueur : " .. table.concat(EQUIP_CALLS, ","))
+assert(EQUIPPED[16] == 7401 and not EQUIPPED[17], "arme à deux mains pas gardée")
+for s = 1, 8 do BAGS[0][s] = nil end
 
 -- 4. Niveau suivant : « Toujours » passe en automatique et met tous les points, palier par palier, dans l'ordre du plan.
 LEVEL = 23

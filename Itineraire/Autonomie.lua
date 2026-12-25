@@ -1370,8 +1370,7 @@ end)
 local MIN_GAIN = 2 -- points de note
 local MIN_PCT = 3 -- et au moins 3 % de mieux (sauf emplacement vide)
 local refused = {} -- [itemID] = true : remis à la main ou refusé (cette session)
-local lastAuto = {} -- [emplacement] = { id, at }
-local equipAt = 0
+local lastAuto = {} -- [emplacement] = { id, at, seen, twoHand } : mis par le pilote (seen : vu porté depuis)
 local pendingBind -- { at } : objet lié quand équipé accepté par le joueur
 
 local function ContainerItem(bag, slot)
@@ -1461,8 +1460,14 @@ local function Equip(u)
 		end) -- (tu tiens un objet ou tu incantes : plus tard)
 		return false
 	end
-	equipAt = GetTime()
-	lastAuto[u.e.slot] = { id = u.id, at = equipAt }
+	-- l'autre main peut se vider à cause de CE geste (arme à deux mains) : ce n'est pas le joueur qui l'enlève
+	local twoHand = u.e.equipLoc == "INVTYPE_2HWEAPON"
+	if twoHand then
+		lastAuto[17] = nil
+	elseif u.e.slot == 17 and lastAuto[16] and lastAuto[16].twoHand then
+		lastAuto[16] = nil
+	end
+	lastAuto[u.e.slot] = { id = u.id, at = GetTime(), twoHand = twoHand }
 	local ok
 	local pickup = C_Container and C_Container.PickupContainerItem
 	local toSlot = rawget(_G, "EquipCursorItem")
@@ -1484,6 +1489,23 @@ local function Equip(u)
 	return ok
 end
 
+-- Le joueur enlève ce que le pilote vient de mettre : on ne touche plus à cet objet. Dès qu'il a été VU porté, c'est
+-- immédiat (le 13/12, un délai de 3 s après chaque geste du pilote le faisait insister : bouclier, sabre, bouclier… 8 fois
+-- en 8 s contre une arme à deux mains remise aussitôt). Pas encore vu porté : le jeu est peut-être en train de le mettre.
+local function WatchSlot(slot, changed)
+	local mine = lastAuto[slot]
+	if not mine then
+		return
+	end
+	if IdOf(WornLink(slot)) == mine.id then
+		mine.seen = true
+	elseif mine.seen or (changed and GetTime() - mine.at >= 3) then
+		refused[mine.id] = true
+		lastAuto[slot] = nil
+		Note("objet remis à la main : " .. mine.id .. " laissé de côté")
+	end
+end
+
 function Auto.CheckGear()
 	local cfg = Cfg()
 	if not Allowed("equip") then
@@ -1492,6 +1514,9 @@ function Auto.CheckGear()
 	if InCombat() then
 		Auto.pending = true
 		return
+	end
+	for slot in pairs(lastAuto) do
+		WatchSlot(slot)
 	end
 	local free, u = Auto.BestUpgrade()
 	if free then
@@ -1521,18 +1546,10 @@ function Auto.CheckGear()
 	})
 end
 
--- Le joueur remet un autre objet là où le pilote vient d'en mettre un : on ne touche plus à cet objet.
 function Auto.OnEquipmentChanged(slot)
 	slot = Num(slot)
-	local mine = slot and lastAuto[slot]
-	if not mine or GetTime() - equipAt < 3 then
-		return
-	end
-	local now = IdOf(WornLink(slot))
-	if now ~= mine.id then
-		refused[mine.id] = true
-		lastAuto[slot] = nil
-		Note("objet remis à la main : " .. mine.id .. " laissé de côté")
+	if slot then
+		WatchSlot(slot, true)
 	end
 end
 

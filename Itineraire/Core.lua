@@ -82,6 +82,10 @@ ns.HOME = "github.com/Calgar50/itineraire-wow-forever"
 ns.INSTALLER_WANTED = 6
 -- Nouveautés affichées une fois après une mise à jour (pas de flèches Unicode : police du jeu incertaine).
 ns.NEWS = {
+	["3.5.13"] = {
+		"ÉQUIPEMENT AUTOMATIQUE : quand tu remettais tout de suite ton arme (une arme à deux mains, par exemple), Itinéraire insistait et remettait bouclier et épée plusieurs fois de suite. Maintenant, dès que tu enlèves un objet qu'il vient de mettre, il n'y touche plus jusqu'à ta prochaine connexion.",
+		"COINS DE FARM à jour, d'après Forever Routes 0.4.9 : 299 coins au lieu de 274 (/iti farm).",
+	},
 	["3.5.7"] = {
 		"QUESTIE RETENUE DEPUIS LE 9 DÉCEMBRE : ses versions 12.19 et 12.20 restaient « en attente des tests ». Rien de cassé en jeu : l'outil qui relit les listes de Questie butait sur une de ses nouveautés (les phases de contenu de Forever). Réparé, et une panne de ce genre ne retient plus rien : une Questie testée s'installe de nouveau toute seule.",
 		"Itinéraire suit maintenant ces phases : les quêtes des raids pas encore ouverts sur Forever (Cœur du Magma, Repaire de l'Aile noire…) ne te sont plus proposées.",

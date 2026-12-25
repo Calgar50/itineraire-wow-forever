@@ -627,3 +627,10 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - finddon (bfc64d0 du 2026-12-19) : Data/NPCs.lua, Data/Goods.lua
 - v3.5.12 (22/12/2026) : données à jour (outils/veille.py, automatique) :
   - Questie 12.22.0 : quêtes jamais proposées et étiquettes (3379 -> 3373 cachées)
+- v3.5.13 (25/12/2026) :
+  - Veille rouge du 23 au 25/12 : `farm_test` exigeait 274 camps, Forever Routes 0.4.9 en a 299. Plus de nombre figé : au
+    moins 200 camps, tous lisibles (carte, position, niveaux, monstres), et le rapport annonce le nombre des données.
+  - Équipement automatique qui insistait (sauvegarde du 13/12, 13:07:58 -> 13:08:06 : bouclier, sabre, bouclier… 8 fois)
+    contre une arme à deux mains remise aussitôt : `OnEquipmentChanged` ignorait tout changement dans les 3 s après un
+    geste du pilote. `WatchSlot` : un objet VU porté puis enlevé est laissé de côté tout de suite ; le délai de 3 s ne
+    vaut plus que pour un objet pas encore vu porté. Test : `auto_test.lua` (3 bis).
