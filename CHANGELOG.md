@@ -634,3 +634,5 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
     contre une arme à deux mains remise aussitôt : `OnEquipmentChanged` ignorait tout changement dans les 3 s après un
     geste du pilote. `WatchSlot` : un objet VU porté puis enlevé est laissé de côté tout de suite ; le délai de 3 s ne
     vaut plus que pour un objet pas encore vu porté. Test : `auto_test.lua` (3 bis).
+- v3.5.13 (25/12/2026) : données à jour (outils/veille.py, automatique) :
+  - Forever Routes 0.4.4 -> 0.4.9 : camps de farm et butins
