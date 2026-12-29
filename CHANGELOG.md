@@ -638,3 +638,7 @@ Notes techniques de chaque version (la plus récente en bas). Pour l'usage, voir
   - Forever Routes 0.4.4 -> 0.4.9 : camps de farm et butins
 - v3.5.14 (26/12/2026) : données à jour (outils/veille.py, automatique) :
   - Questie 12.22.1 : quêtes jamais proposées et étiquettes (3373 -> 3373 cachées)
+- v3.5.15 (29/12/2026) : données à jour (outils/veille.py, automatique) :
+  - dropdon (faeabe9 du 2026-12-29) : Data/Drops.lua, Data/Names.lua
+  - guildon-crafts (700eb70 du 2026-12-29) : Data/Recipes.lua
+  - finddon (536df87 du 2026-12-29) : Data/NPCs.lua, Data/Goods.lua
